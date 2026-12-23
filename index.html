@@ -278,9 +278,15 @@
                                 onkeydown="if(event.key==='Enter'){event.preventDefault();submitAddItem();}"
                                 class="w-28 surface-card rounded-xl px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
                         </div>
-                        <div class="flex justify-end gap-2">
-                            <button type="button" onclick="toggleAddItemBar(false)" class="px-3 py-1 rounded-xl surface-card text-xs font-semibold text-[var(--text-muted)]">Cancel</button>
-                            <button type="button" onclick="submitAddItem()" class="px-3.5 py-1 rounded-xl btn-accent text-xs font-semibold">Create</button>
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-secondary)] cursor-pointer select-none">
+                                <input type="checkbox" id="add-item-track-delivery" class="rounded accent-indigo-500">
+                                <span>Track delivery (ပစ္စည်းပေး/မပေး)</span>
+                            </label>
+                            <div class="flex gap-2">
+                                <button type="button" onclick="toggleAddItemBar(false)" class="px-3 py-1 rounded-xl surface-card text-xs font-semibold text-[var(--text-muted)]">Cancel</button>
+                                <button type="button" onclick="submitAddItem()" class="px-3.5 py-1 rounded-xl btn-accent text-xs font-semibold">Create</button>
+                            </div>
                         </div>
                     </div>
 
@@ -293,9 +299,15 @@
                                 onkeydown="if(event.key==='Enter'){event.preventDefault();submitEditItem();}"
                                 class="w-28 surface-card rounded-xl px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
                         </div>
-                        <div class="flex justify-end gap-2">
-                            <button type="button" onclick="toggleEditItemBar(false)" class="px-3 py-1 rounded-xl surface-card text-xs font-semibold text-[var(--text-muted)]">Cancel</button>
-                            <button type="button" onclick="submitEditItem()" class="px-3.5 py-1 rounded-xl btn-accent text-xs font-semibold">Save</button>
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-secondary)] cursor-pointer select-none">
+                                <input type="checkbox" id="edit-item-track-delivery" class="rounded accent-indigo-500">
+                                <span>Track delivery (ပစ္စည်းပေး/မပေး)</span>
+                            </label>
+                            <div class="flex gap-2">
+                                <button type="button" onclick="toggleEditItemBar(false)" class="px-3 py-1 rounded-xl surface-card text-xs font-semibold text-[var(--text-muted)]">Cancel</button>
+                                <button type="button" onclick="submitEditItem()" class="px-3.5 py-1 rounded-xl btn-accent text-xs font-semibold">Save</button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -355,6 +367,8 @@
                         <button type="button" data-filter="unpaid" onclick="setFilter('unpaid')" class="filter-pill shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold border">Unpaid</button>
                         <button type="button" data-filter="cash" onclick="setFilter('cash')" class="filter-pill shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold border">Cash</button>
                         <button type="button" data-filter="kpay" onclick="setFilter('kpay')" class="filter-pill shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold border">KPay</button>
+                        <button type="button" data-filter="delivered" onclick="setFilter('delivered')" class="filter-pill delivery-filter-pill hidden shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold border">Given</button>
+                        <button type="button" data-filter="pending_delivery" onclick="setFilter('pending_delivery')" class="filter-pill delivery-filter-pill hidden shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold border">Not Given</button>
                     </div>
 
                     <div id="student-list" class="space-y-2"></div>
@@ -560,10 +574,19 @@
             <section class="cf-card" id="d1-sync-box" aria-label="Cloudflare Sync">
                 <div class="cf-head">
                     <h4 class="cf-title">Cloudflare Sync</h4>
-                    <span class="cf-status" id="d1-config-badge">Local Only</span>
+                    <div class="flex items-center gap-1.5">
+                        <span class="cf-status" id="d1-config-badge">Local Only</span>
+                        <button type="button" id="d1-toggle-btn" onclick="toggleD1SyncCard()" class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold surface-card border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:opacity-85 transition">
+                            Hide
+                        </button>
+                    </div>
                 </div>
 
-                <div class="cf-form">
+                <p id="d1-collapsed-summary" class="hidden text-[11px] text-[var(--text-muted)] truncate">
+                    Connected &amp; hidden. Click Show to edit Worker URL or token.
+                </p>
+
+                <div class="cf-form" id="d1-sync-form">
                     <label class="cf-field">
                         <span>Worker URL</span>
                         <input type="url" id="d1-worker-url" placeholder="https://classdesk-sync.xxx.workers.dev" autocomplete="off">
@@ -669,6 +692,7 @@
         const ROOM_KEY = 'classdesk_room_v1';
         const D1_CFG_KEY = 'classdesk_d1_cfg_v1';
         const EC_NAME_KEY = 'classdesk_ec_name_v1';
+        const D1_COLLAPSED_KEY = 'classdesk_d1_collapsed_v1';
         const TG_HANDLE_KEY = 'classdesk_tg_handle_v1';
         const ROOM_DATA_PREFIX = 'classdesk_data_';
         const ROOM_META_PREFIX = 'classdesk_meta_';
@@ -797,7 +821,7 @@
         function createBlankRoom(code) {
             return {
                 meta: { roomCode: code || '', activeItemId: 'item_1', ecMembers: [...DEFAULT_EC_MEMBERS] },
-                items: { item_1: { id: 'item_1', name: 'Item 1', price: 0, createdAt: nowLabel() } },
+                items: { item_1: { id: 'item_1', name: 'Item 1', price: 0, trackDelivery: false, createdAt: nowLabel() } },
                 students: {},
                 entries: { item_1: {} },
                 reconciled: {},
@@ -820,10 +844,10 @@
             Object.entries(rawItems).forEach(([key, b]) => {
                 if (!b || typeof b !== 'object') return;
                 const id = b.id || key;
-                items[id] = { id, name: String(b.name || key || `Item ${idx}`).trim() || `Item ${idx}`, price: sanitizePrice(b.price), createdAt: b.createdAt || nowLabel() };
+                items[id] = { id, name: String(b.name || key || `Item ${idx}`).trim() || `Item ${idx}`, price: sanitizePrice(b.price), trackDelivery: !!b.trackDelivery, createdAt: b.createdAt || nowLabel() };
                 idx++;
             });
-            if (!Object.keys(items).length) items.item_1 = { id: 'item_1', name: 'Item 1', price: 0, createdAt: nowLabel() };
+            if (!Object.keys(items).length) items.item_1 = { id: 'item_1', name: 'Item 1', price: 0, trackDelivery: false, createdAt: nowLabel() };
             base.items = items;
             if (!base.items[base.meta.activeItemId]) base.meta.activeItemId = Object.keys(base.items)[0];
             const srcStudents = (raw.students && typeof raw.students === 'object') ? raw.students : {};
@@ -841,9 +865,10 @@
                 Object.entries(studentMap).forEach(([sid, e]) => {
                     if (!e || typeof e !== 'object') return;
                     const paid = !!e.paid;
+                    const delivered = !!e.delivered;
                     isolatedEntries[iid][sid] = paid
-                        ? { paid: true, method: normalizeMethod(e.method), paidAmount: e.paidAmount !== undefined ? sanitizePrice(e.paidAmount) : sanitizePrice(base.items[iid].price), paidBy: String(e.paidBy || e.updatedBy || 'EC').trim(), updatedAt: String(e.updatedAt || '') }
-                        : { paid: false, method: '', paidAmount: 0, paidBy: '', updatedAt: String(e.updatedAt || '') };
+                        ? { paid: true, method: normalizeMethod(e.method), paidAmount: e.paidAmount !== undefined ? sanitizePrice(e.paidAmount) : sanitizePrice(base.items[iid].price), paidBy: String(e.paidBy || e.updatedBy || 'EC').trim(), updatedAt: String(e.updatedAt || ''), delivered, deliveredBy: delivered ? String(e.deliveredBy || '').trim() : '', deliveredAt: delivered ? String(e.deliveredAt || '').trim() : '' }
+                        : { paid: false, method: '', paidAmount: 0, paidBy: '', updatedAt: String(e.updatedAt || ''), delivered, deliveredBy: delivered ? String(e.deliveredBy || '').trim() : '', deliveredAt: delivered ? String(e.deliveredAt || '').trim() : '' };
                 });
             });
             base.entries = isolatedEntries;
@@ -952,7 +977,38 @@
                     ? 'cf-status text-emerald-300 border-emerald-500/40'
                     : 'cf-status';
             }
+            applyD1CardCollapseState();
         }
+
+        function isD1CardCollapsed() {
+            const saved = safeGetStorage(D1_COLLAPSED_KEY);
+            if (saved === '1') return true;
+            if (saved === '0') return false;
+            return hasD1Config();
+        }
+
+        function applyD1CardCollapseState() {
+            const form = document.getElementById('d1-sync-form');
+            const summary = document.getElementById('d1-collapsed-summary');
+            const btn = document.getElementById('d1-toggle-btn');
+            if (!form || !btn) return;
+            const collapsed = isD1CardCollapsed();
+            form.classList.toggle('hidden', collapsed);
+            if (summary) {
+                summary.classList.toggle('hidden', !collapsed);
+                if (collapsed && hasD1Config()) {
+                    const host = normalizeWorkerUrl(d1Config.workerUrl).replace(/^https?:\/\//, '');
+                    summary.textContent = `${host} • Hidden (click Show to edit)`;
+                }
+            }
+            btn.textContent = collapsed ? 'Show' : 'Hide';
+        }
+
+        window.toggleD1SyncCard = () => {
+            const nextCollapsed = !isD1CardCollapsed();
+            safeSetStorage(D1_COLLAPSED_KEY, nextCollapsed ? '1' : '0');
+            applyD1CardCollapseState();
+        };
 
         function applyPatchLocally(patch) {
             Object.entries(patch).forEach(([path, val]) => {
@@ -1108,9 +1164,10 @@
         const getStudents = () => Object.values(roomState.students || {}).sort((a, b) => (a.roll || 0) - (b.roll || 0));
         const getEntry = (itemId, sid) => {
             const e = (itemId && roomState.entries?.[itemId]?.[sid]) || {};
+            const delivered = !!e.delivered;
             return e.paid
-                ? { paid: true, method: normalizeMethod(e.method), paidAmount: e.paidAmount !== undefined ? sanitizePrice(e.paidAmount) : sanitizePrice(roomState.items?.[itemId]?.price), paidBy: String(e.paidBy || 'EC'), updatedAt: e.updatedAt || '' }
-                : { paid: false, method: '', paidAmount: 0, paidBy: '', updatedAt: e.updatedAt || '' };
+                ? { paid: true, method: normalizeMethod(e.method), paidAmount: e.paidAmount !== undefined ? sanitizePrice(e.paidAmount) : sanitizePrice(roomState.items?.[itemId]?.price), paidBy: String(e.paidBy || 'EC'), updatedAt: e.updatedAt || '', delivered, deliveredBy: delivered ? String(e.deliveredBy || '') : '', deliveredAt: delivered ? String(e.deliveredAt || '') : '' }
+                : { paid: false, method: '', paidAmount: 0, paidBy: '', updatedAt: e.updatedAt || '', delivered, deliveredBy: delivered ? String(e.deliveredBy || '') : '', deliveredAt: delivered ? String(e.deliveredAt || '') : '' };
         };
 
         function computeItemFinance(item, students) {
@@ -1205,6 +1262,8 @@
             if (open) {
                 document.getElementById('add-item-name').value = '';
                 document.getElementById('add-item-price').value = '0';
+                const td = document.getElementById('add-item-track-delivery');
+                if (td) td.checked = false;
                 setTimeout(() => document.getElementById('add-item-name').focus(), 30);
             }
         };
@@ -1213,9 +1272,10 @@
             const idx = getItems().length + 1;
             const name = (document.getElementById('add-item-name').value || '').trim() || `Item ${idx}`;
             const price = sanitizePrice(document.getElementById('add-item-price').value);
+            const trackDelivery = !!document.getElementById('add-item-track-delivery')?.checked;
             const id = 'item_' + Date.now();
             document.getElementById('add-item-bar').classList.add('hidden');
-            await deltaUpdate({ [`items/${id}`]: { id, name, price, createdAt: nowLabel() }, [`entries/${id}`]: {}, 'meta/activeItemId': id }, `Added item ${name} (${formatMmk(price)})`);
+            await deltaUpdate({ [`items/${id}`]: { id, name, price, trackDelivery, createdAt: nowLabel() }, [`entries/${id}`]: {}, 'meta/activeItemId': id }, `Added item ${name} (${formatMmk(price)})`);
             showToast(`Added ${name}`);
         });
 
@@ -1230,6 +1290,8 @@
             if (open) {
                 document.getElementById('edit-item-name').value = active.name || '';
                 document.getElementById('edit-item-price').value = String(sanitizePrice(active.price));
+                const td = document.getElementById('edit-item-track-delivery');
+                if (td) td.checked = !!active.trackDelivery;
                 setTimeout(() => document.getElementById('edit-item-name').focus(), 30);
             }
         };
@@ -1240,9 +1302,10 @@
             const nextName = (document.getElementById('edit-item-name').value || '').trim();
             if (!nextName) { showToast('Enter an item name'); return; }
             const nextPrice = sanitizePrice(document.getElementById('edit-item-price').value);
+            const nextTrackDelivery = !!document.getElementById('edit-item-track-delivery')?.checked;
             document.getElementById('edit-item-bar').classList.add('hidden');
-            if (nextName === active.name && nextPrice === sanitizePrice(active.price)) return;
-            await deltaUpdate({ [`items/${active.id}/name`]: nextName, [`items/${active.id}/price`]: nextPrice }, `Updated item ${nextName} (${formatMmk(nextPrice)})`);
+            if (nextName === active.name && nextPrice === sanitizePrice(active.price) && nextTrackDelivery === !!active.trackDelivery) return;
+            await deltaUpdate({ [`items/${active.id}/name`]: nextName, [`items/${active.id}/price`]: nextPrice, [`items/${active.id}/trackDelivery`]: nextTrackDelivery }, `Updated item ${nextName} (${formatMmk(nextPrice)}${nextTrackDelivery ? ' • Delivery' : ''})`);
             showToast(`Saved ${nextName}`);
         });
 
@@ -1383,6 +1446,9 @@
                 pollSec: Math.max(3, Math.min(120, parseInt(document.getElementById('d1-poll-sec').value, 10) || 8))
             };
             safeSetStorage(D1_CFG_KEY, JSON.stringify(d1Config));
+            if (hasD1Config() && safeGetStorage(D1_COLLAPSED_KEY) === '') {
+                safeSetStorage(D1_COLLAPSED_KEY, '1');
+            }
 
             if (ecChanged && ecName) {
                 const members = Array.from(new Set([...(roomState.meta?.ecMembers || []), ecName]));
@@ -1411,6 +1477,7 @@
             safeRemoveStorage(D1_CFG_KEY);
             document.getElementById('d1-worker-url').value = '';
             document.getElementById('d1-sync-token').value = '';
+            safeSetStorage(D1_COLLAPSED_KEY, '0');
             syncMode = 'local';
             updateSyncPill();
             showToast('Local Only');
@@ -1538,11 +1605,16 @@
         window.confirmDeleteStudent = (sid) => requireEc(() => {
             const st = roomState.students?.[sid];
             if (!st) return;
-            openConfirmModal('Delete Student?', `Remove #${st.roll} ${st.name}?`, async () => {
+            openConfirmModal('Delete Student?', `Remove #${st.roll} ${st.name}? Remaining roll numbers will re-index automatically.`, async () => {
                 const patch = { [`students/${sid}`]: null };
                 Object.keys(roomState.items || {}).forEach(iid => { patch[`entries/${iid}/${sid}`] = null; });
-                await deltaUpdate(patch, `Deleted #${st.roll} ${st.name}`);
-                showToast(`Deleted ${st.name}`);
+                const remaining = getStudents().filter(s => s.id !== sid);
+                remaining.forEach((s, idx) => {
+                    const newRoll = idx + 1;
+                    if (s.roll !== newRoll) patch[`students/${s.id}/roll`] = newRoll;
+                });
+                await deltaUpdate(patch, `Deleted #${st.roll} ${st.name} (re-indexed rolls)`);
+                showToast(`Deleted ${st.name} & re-indexed`);
             });
         });
 
@@ -1552,8 +1624,8 @@
             const e = getEntry(item.id, sid);
             const nextPaid = !e.paid;
             const nextEntry = nextPaid
-                ? { paid: true, method: e.method || 'Cash', paidAmount: sanitizePrice(item.price), paidBy: ecName, updatedAt: nowLabel() }
-                : { paid: false, method: '', paidAmount: 0, paidBy: '', updatedAt: nowLabel() };
+                ? { paid: true, method: e.method || 'Cash', paidAmount: sanitizePrice(item.price), paidBy: ecName, updatedAt: nowLabel(), delivered: !!e.delivered, deliveredBy: e.deliveredBy || '', deliveredAt: e.deliveredAt || '' }
+                : { paid: false, method: '', paidAmount: 0, paidBy: '', updatedAt: nowLabel(), delivered: !!e.delivered, deliveredBy: e.deliveredBy || '', deliveredAt: e.deliveredAt || '' };
             deltaUpdate({ [`entries/${item.id}/${sid}`]: nextEntry }, `#${st.roll} ${st.name}: ${nextPaid ? `Paid (${nextEntry.method})` : 'Unpaid'}`);
         });
 
@@ -1563,7 +1635,21 @@
             const e = getEntry(item.id, sid);
             if (!e.paid) return;
             const nextMethod = normalizeMethod(e.method) === 'KPay' ? 'Cash' : 'KPay';
-            deltaUpdate({ [`entries/${item.id}/${sid}`]: { paid: true, method: nextMethod, paidAmount: e.paidAmount, paidBy: e.paidBy || ecName, updatedAt: nowLabel() } }, `#${st.roll} ${st.name}: ${nextMethod}`);
+            deltaUpdate({ [`entries/${item.id}/${sid}`]: { paid: true, method: nextMethod, paidAmount: e.paidAmount, paidBy: e.paidBy || ecName, updatedAt: nowLabel(), delivered: !!e.delivered, deliveredBy: e.deliveredBy || '', deliveredAt: e.deliveredAt || '' } }, `#${st.roll} ${st.name}: ${nextMethod}`);
+        });
+
+        window.toggleDelivered = (sid) => requireEc(() => {
+            const item = getActiveItem(), st = roomState.students?.[sid];
+            if (!item || !st) return;
+            const e = getEntry(item.id, sid);
+            const nextDelivered = !e.delivered;
+            const nextEntry = {
+                ...e,
+                delivered: nextDelivered,
+                deliveredBy: nextDelivered ? ecName : '',
+                deliveredAt: nextDelivered ? nowLabel() : ''
+            };
+            deltaUpdate({ [`entries/${item.id}/${sid}`]: nextEntry }, `#${st.roll} ${st.name}: ${nextDelivered ? 'Delivered (ပေးပြီး)' : 'Pending delivery (မပေးရသေး)'}`);
         });
 
         window.markReconciled = () => requireEc(() => {
@@ -1623,6 +1709,9 @@
             document.getElementById('kpi-collected').textContent = formatMmk(fin.collectedTotal);
             document.getElementById('kpi-methods-sub').textContent = `Cash ${fin.cashCount} • KPay ${fin.kpayCount}`;
             document.getElementById('undo-import-btn').classList.toggle('hidden', !getUndoSnapshot());
+            const showDeliv = !!item?.trackDelivery;
+            document.querySelectorAll('.delivery-filter-pill').forEach(el => el.classList.toggle('hidden', !showDeliv));
+            if (!showDeliv && (activeFilter === 'delivered' || activeFilter === 'pending_delivery')) activeFilter = 'all';
 
             const listEl = document.getElementById('student-list'), blankEl = document.getElementById('blank-roster-state'), emptyEl = document.getElementById('filter-empty-state');
             if (!students.length) { listEl.innerHTML = ''; blankEl.classList.remove('hidden'); emptyEl.classList.add('hidden'); return; }
@@ -1636,6 +1725,8 @@
                 if (activeFilter === 'unpaid') return !e.paid;
                 if (activeFilter === 'cash') return e.paid && normalizeMethod(e.method) === 'Cash';
                 if (activeFilter === 'kpay') return e.paid && normalizeMethod(e.method) === 'KPay';
+                if (activeFilter === 'delivered') return !!e.delivered;
+                if (activeFilter === 'pending_delivery') return !e.delivered;
                 return true;
             });
             emptyEl.classList.toggle('hidden', filtered.length > 0);
@@ -1643,7 +1734,8 @@
                 const e = item ? getEntry(item.id, st.id) : { paid: false, method: '', paidBy: '', updatedAt: '' };
                 const method = e.paid ? normalizeMethod(e.method) : '';
                 const methodCls = method === 'KPay' ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/40' : 'surface-card text-[var(--text-secondary)]';
-                const meta = e.paid ? [formatMmk(e.paidAmount), e.paidBy ? `by ${e.paidBy}` : '', e.updatedAt].filter(Boolean).join(' • ') : (e.updatedAt ? `Unpaid • ${e.updatedAt}` : '');
+                const delivMeta = (item?.trackDelivery && e.delivered) ? `Given${e.deliveredBy ? ` by ${e.deliveredBy}` : ''}${e.deliveredAt ? ` ${e.deliveredAt}` : ''}` : '';
+                const meta = [e.paid ? [formatMmk(e.paidAmount), e.paidBy ? `by ${e.paidBy}` : '', e.updatedAt].filter(Boolean).join(' • ') : (e.updatedAt ? `Unpaid • ${e.updatedAt}` : ''), delivMeta].filter(Boolean).join(' | ');
                 return `
                     <div class="surface-elevated rounded-2xl p-2.5 flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2.5 min-w-0">
@@ -1654,6 +1746,7 @@
                             </div>
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
+                            ${item?.trackDelivery ? `<button type="button" onclick="toggleDelivered('${st.id}')" title="Toggle item given status" class="px-2 py-1 rounded-lg text-[10px] font-semibold border ${e.delivered ? 'bg-sky-500/15 text-sky-300 border-sky-500/40' : 'bg-amber-500/10 text-amber-300 border-amber-500/30'}">${e.delivered ? 'Given' : 'Not Given'}</button>` : ''}
                             ${e.paid ? `<button type="button" onclick="toggleMethod('${st.id}')" class="px-2 py-1 rounded-lg text-[10px] font-semibold border ${methodCls}">${method}</button>` : ''}
                             <button type="button" onclick="togglePaid('${st.id}')" class="px-2.5 py-1 rounded-lg text-[10px] font-semibold border ${e.paid ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40' : 'bg-rose-500/10 text-rose-300 border-rose-500/25'}">${e.paid ? 'Paid' : 'Unpaid'}</button>
                             <button type="button" onclick="confirmDeleteStudent('${st.id}')" aria-label="Delete" class="p-1.5 rounded-lg bg-rose-500/10 text-rose-300 border border-rose-500/25">
