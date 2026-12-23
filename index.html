@@ -369,6 +369,7 @@
                         <button type="button" data-filter="kpay" onclick="setFilter('kpay')" class="filter-pill shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold border">KPay</button>
                         <button type="button" data-filter="delivered" onclick="setFilter('delivered')" class="filter-pill delivery-filter-pill hidden shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold border">Given</button>
                         <button type="button" data-filter="pending_delivery" onclick="setFilter('pending_delivery')" class="filter-pill delivery-filter-pill hidden shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold border">Not Given</button>
+                        <button type="button" data-filter="paid_not_given" onclick="setFilter('paid_not_given')" class="filter-pill delivery-filter-pill hidden shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold border">Paid &amp; Not Given</button>
                     </div>
 
                     <div id="student-list" class="space-y-2"></div>
@@ -448,6 +449,27 @@
                             <span>Indigo: KPay</span>
                             <span>Amber: Cash</span>
                             <span>Rose: Remaining</span>
+                        </div>
+                    </div>
+
+                    <div id="fin-delivery-card" class="hidden surface-elevated rounded-2xl p-3 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Delivery Summary</span>
+                            <span id="fin-delivery-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/35">0 Paid Not Given</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="surface-card rounded-xl p-2">
+                                <p class="text-[10px] text-sky-400 font-semibold">Given</p>
+                                <p id="fin-given-count" class="text-xs font-bold font-mono text-sky-400 mt-0.5">0</p>
+                            </div>
+                            <div class="surface-card rounded-xl p-2">
+                                <p class="text-[10px] text-[var(--text-muted)] font-semibold">Not Given</p>
+                                <p id="fin-not-given-count" class="text-xs font-bold font-mono mt-0.5">0</p>
+                            </div>
+                            <div class="surface-card rounded-xl p-2">
+                                <p class="text-[10px] text-amber-400 font-semibold">Paid • Due</p>
+                                <p id="fin-paid-not-given-count" class="text-xs font-bold font-mono text-amber-400 mt-0.5">0</p>
+                            </div>
                         </div>
                     </div>
 
@@ -1175,13 +1197,17 @@
             const totalStudents = students.length;
             const targetTotal = price * totalStudents;
             let paidCount = 0, kpayCount = 0, cashCount = 0;
+            let givenCount = 0, notGivenCount = 0, paidNotGivenCount = 0;
             let collectedTotal = 0, kpayAmount = 0, cashAmount = 0;
             const collectors = {};
             students.forEach(st => {
-                const e = item ? getEntry(item.id, st.id) : { paid: false };
+                const e = item ? getEntry(item.id, st.id) : { paid: false, delivered: false };
+                if (e.delivered) givenCount++;
+                else notGivenCount++;
                 if (e.paid) {
                     const amt = e.paidAmount;
                     paidCount++;
+                    if (!e.delivered) paidNotGivenCount++;
                     collectedTotal += amt;
                     const who = e.paidBy || 'EC';
                     if (!collectors[who]) collectors[who] = { name: who, kpay: 0, cash: 0, count: 0 };
@@ -1192,7 +1218,7 @@
             });
             const unpaidCount = Math.max(0, totalStudents - paidCount);
             const remainingTotal = unpaidCount * price;
-            return { price, totalStudents, targetTotal, collectedTotal, remainingTotal, paidCount, unpaidCount, kpayCount, cashCount, kpayAmount, cashAmount, collectors: Object.values(collectors).sort((a, b) => (b.kpay + b.cash) - (a.kpay + a.cash)) };
+            return { price, totalStudents, targetTotal, collectedTotal, remainingTotal, paidCount, unpaidCount, kpayCount, cashCount, kpayAmount, cashAmount, givenCount, notGivenCount, paidNotGivenCount, collectors: Object.values(collectors).sort((a, b) => (b.kpay + b.cash) - (a.kpay + a.cash)) };
         }
 
         window.switchTab = (tab) => {
@@ -1662,12 +1688,26 @@
         window.clearLogs = () => requireEc(() => deltaUpdate({ activity: [] }));
         window.exportHandoverCSV = () => {
             const students = getStudents();
-            const header = 'Item,PriceMMK,PaidCount,UnpaidCount,KPayMMK,CashMMK,CollectedMMK,RemainingMMK,LastChecked';
+            const header = 'Item,PriceMMK,PaidCount,UnpaidCount,KPayMMK,CashMMK,CollectedMMK,RemainingMMK,TrackDelivery,GivenCount,NotGivenCount,PaidNotGivenCount,LastChecked';
             const rows = getItems().map(it => {
                 const fin = computeItemFinance(it, students);
                 const rec = roomState.reconciled?.[it.id];
                 const recStr = rec ? `${rec.at} by ${rec.by}` : '';
-                return [`"${it.name.replace(/"/g, '""')}"`, fin.price, fin.paidCount, fin.unpaidCount, fin.kpayAmount, fin.cashAmount, fin.collectedTotal, fin.remainingTotal, `"${recStr}"`].join(',');
+                return [
+                    `"${it.name.replace(/"/g, '""')}"`,
+                    fin.price,
+                    fin.paidCount,
+                    fin.unpaidCount,
+                    fin.kpayAmount,
+                    fin.cashAmount,
+                    fin.collectedTotal,
+                    fin.remainingTotal,
+                    it.trackDelivery ? 'Yes' : 'No',
+                    it.trackDelivery ? fin.givenCount : '',
+                    it.trackDelivery ? fin.notGivenCount : '',
+                    it.trackDelivery ? fin.paidNotGivenCount : '',
+                    `"${recStr}"`
+                ].join(',');
             });
             downloadFile(`ClassDesk_Handover_${roomCode}.csv`, '\uFEFF' + [header, ...rows].join('\n'), 'text/csv;charset=utf-8;');
         };
@@ -1711,7 +1751,7 @@
             document.getElementById('undo-import-btn').classList.toggle('hidden', !getUndoSnapshot());
             const showDeliv = !!item?.trackDelivery;
             document.querySelectorAll('.delivery-filter-pill').forEach(el => el.classList.toggle('hidden', !showDeliv));
-            if (!showDeliv && (activeFilter === 'delivered' || activeFilter === 'pending_delivery')) activeFilter = 'all';
+            if (!showDeliv && (activeFilter === 'delivered' || activeFilter === 'pending_delivery' || activeFilter === 'paid_not_given')) activeFilter = 'all';
 
             const listEl = document.getElementById('student-list'), blankEl = document.getElementById('blank-roster-state'), emptyEl = document.getElementById('filter-empty-state');
             if (!students.length) { listEl.innerHTML = ''; blankEl.classList.remove('hidden'); emptyEl.classList.add('hidden'); return; }
@@ -1727,6 +1767,7 @@
                 if (activeFilter === 'kpay') return e.paid && normalizeMethod(e.method) === 'KPay';
                 if (activeFilter === 'delivered') return !!e.delivered;
                 if (activeFilter === 'pending_delivery') return !e.delivered;
+                if (activeFilter === 'paid_not_given') return e.paid && !e.delivered;
                 return true;
             });
             emptyEl.classList.toggle('hidden', filtered.length > 0);
@@ -1736,16 +1777,23 @@
                 const methodCls = method === 'KPay' ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/40' : 'surface-card text-[var(--text-secondary)]';
                 const delivMeta = (item?.trackDelivery && e.delivered) ? `Given${e.deliveredBy ? ` by ${e.deliveredBy}` : ''}${e.deliveredAt ? ` ${e.deliveredAt}` : ''}` : '';
                 const meta = [e.paid ? [formatMmk(e.paidAmount), e.paidBy ? `by ${e.paidBy}` : '', e.updatedAt].filter(Boolean).join(' • ') : (e.updatedAt ? `Unpaid • ${e.updatedAt}` : ''), delivMeta].filter(Boolean).join(' | ');
+                const needsDeliveryWarn = Boolean(item?.trackDelivery && e.paid && !e.delivered);
+                const warnBadge = needsDeliveryWarn
+                    ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/35 shrink-0"><i data-lucide="alert-triangle" class="w-2.5 h-2.5"></i>Not Given</span>`
+                    : '';
                 const delivBtn = item?.trackDelivery
                     ? `<button type="button" onclick="toggleDelivered('${st.id}')" title="Toggle delivery status" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border transition ${e.delivered ? 'bg-sky-500/15 text-sky-300 border-sky-500/35' : 'bg-amber-500/10 text-amber-300 border-amber-500/30'}"><i data-lucide="${e.delivered ? 'package-check' : 'package'}" class="w-3 h-3"></i><span>${e.delivered ? 'Given' : 'Not Given'}</span></button>`
                     : '';
                 return `
-                    <div class="surface-elevated rounded-2xl p-2.5 space-y-2">
+                    <div class="surface-elevated rounded-2xl p-2.5 space-y-2 ${needsDeliveryWarn ? 'ring-1 ring-amber-500/40' : ''}">
                         <div class="flex items-center justify-between gap-2">
                             <div class="flex items-center gap-2.5 min-w-0">
                                 <span class="w-7 h-7 rounded-lg surface-card flex items-center justify-center text-xs font-bold font-mono shrink-0">${st.roll}</span>
                                 <div class="min-w-0">
-                                    <p class="text-xs font-semibold truncate">${escapeHtml(st.name)}</p>
+                                    <div class="flex items-center gap-1.5 min-w-0">
+                                        <p class="text-xs font-semibold truncate">${escapeHtml(st.name)}</p>
+                                        ${warnBadge}
+                                    </div>
                                     ${meta ? `<p class="text-[10px] text-[var(--text-muted)] truncate">${escapeHtml(meta)}</p>` : ''}
                                 </div>
                             </div>
@@ -1757,7 +1805,7 @@
                                 </button>
                             </div>
                         </div>
-                        ${delivBtn ? `<div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border-hairline)]"><span class="text-[10px] font-medium text-[var(--text-muted)]">Delivery</span>${delivBtn}</div>` : ''}
+                        ${delivBtn ? `<div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border-hairline)]"><span class="text-[10px] font-medium ${needsDeliveryWarn ? 'text-amber-400' : 'text-[var(--text-muted)]'}">${needsDeliveryWarn ? 'Paid — Pending delivery' : 'Delivery'}</span>${delivBtn}</div>` : ''}
                     </div>
                 `;
             }).join('');
@@ -1776,6 +1824,19 @@
             document.getElementById('fin-bar-kpay').style.width = `${Math.min(100, (fin.kpayAmount / denom) * 100)}%`;
             document.getElementById('fin-bar-cash').style.width = `${Math.min(100, (fin.cashAmount / denom) * 100)}%`;
             document.getElementById('fin-bar-rem').style.width = `${Math.min(100, (fin.remainingTotal / denom) * 100)}%`;
+            const delivCard = document.getElementById('fin-delivery-card');
+            if (delivCard) {
+                const track = !!item?.trackDelivery;
+                delivCard.classList.toggle('hidden', !track);
+                if (track) {
+                    document.getElementById('fin-given-count').textContent = String(fin.givenCount);
+                    document.getElementById('fin-not-given-count').textContent = String(fin.notGivenCount);
+                    document.getElementById('fin-paid-not-given-count').textContent = String(fin.paidNotGivenCount);
+                    const badge = document.getElementById('fin-delivery-badge');
+                    badge.classList.toggle('hidden', fin.paidNotGivenCount === 0);
+                    badge.textContent = `${fin.paidNotGivenCount} Paid Not Given`;
+                }
+            }
             const rec = item ? roomState.reconciled?.[item.id] : null;
             document.getElementById('fin-reconciled-label').textContent = rec ? `Checked at ${rec.at} by ${rec.by}` : 'Not verified yet';
 
@@ -1803,6 +1864,7 @@
                             <span class="text-rose-400">Rem: ${bf.remainingTotal.toLocaleString('en-US')}</span>
                             <span class="text-[var(--text-muted)]">${bf.paidCount}/${bf.unpaidCount} • ${formatMmk(bf.price)}</span>
                         </div>
+                        ${it.trackDelivery ? `<div class="flex items-center justify-between gap-2 text-[10px] pt-1 border-t border-[var(--border-hairline)]"><span class="text-sky-400">Given: ${bf.givenCount}</span><span class="text-[var(--text-muted)]">Not Given: ${bf.notGivenCount}</span>${bf.paidNotGivenCount > 0 ? `<span class="text-amber-400 font-semibold">Paid • Due: ${bf.paidNotGivenCount}</span>` : `<span class="text-emerald-400">All paid given</span>`}</div>` : ''}
                     </div>
                 `;
             }).join('');
