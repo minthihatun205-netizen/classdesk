@@ -12,7 +12,7 @@ A lightweight, single-file classroom roster, fee collection, and finance handove
 
 ## Quick Start
 
-1. Open `ClassDesk_v3.html` (or `index.html`) in any modern browser, or serve it with a static web server.
+1. Open `index.html` in any modern browser, or serve it with a static web server.
 2. Open **Settings** (`gear icon`) to enter your **EC Name** and toggle **Dark/Light** theme, then click **Save**.
 3. Add or bulk-import students on the **Roster** tab and start marking payments.
 
