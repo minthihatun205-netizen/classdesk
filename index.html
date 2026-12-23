@@ -1,0 +1,1880 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ClassDesk</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '"Noto Sans Myanmar"', 'sans-serif'],
+                    }
+                }
+            }
+        };
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --bg-canvas: #eef0f8;
+            --bg-shell: #f7f8fc;
+            --bg-card: #ffffff;
+            --bg-elevated: #eef1fa;
+            --border-hairline: #d5daf0;
+            --text-primary: #0f1324;
+            --text-secondary: #474f6e;
+            --text-muted: #687092;
+            --accent: #6366f1;
+            --accent-violet: #8b5cf6;
+            --accent-soft: rgba(99, 102, 241, 0.12);
+            --shadow-shell: 0 24px 64px rgba(15, 19, 36, 0.10);
+        }
+
+        html.dark {
+            --bg-canvas: #05070e;
+            --bg-shell: #090b12;
+            --bg-card: #111524;
+            --bg-elevated: #171c30;
+            --border-hairline: #232a46;
+            --text-primary: #f3f5fc;
+            --text-secondary: #a1a8c8;
+            --text-muted: #6b7294;
+            --accent: #6366f1;
+            --accent-violet: #8b5cf6;
+            --accent-soft: rgba(99, 102, 241, 0.18);
+            --shadow-shell: 0 28px 80px rgba(0, 0, 0, 0.8);
+        }
+
+        * { -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: 'Inter', 'Noto Sans Myanmar', sans-serif;
+            background-color: var(--bg-canvas);
+            color: var(--text-primary);
+            overflow-x: hidden;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .app-shell {
+            background-color: var(--bg-shell);
+            min-height: 100vh;
+            max-width: 560px;
+            margin: 0 auto;
+            position: relative;
+        }
+
+        @media (min-width: 580px) {
+            .app-shell {
+                border-left: 1px solid var(--border-hairline);
+                border-right: 1px solid var(--border-hairline);
+                box-shadow: var(--shadow-shell);
+            }
+        }
+
+        .surface-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-hairline);
+        }
+
+        .surface-elevated {
+            background-color: var(--bg-elevated);
+            border: 1px solid var(--border-hairline);
+        }
+
+        .btn-accent {
+            background: linear-gradient(135deg, var(--accent) 0%, var(--accent-violet) 100%);
+            color: #ffffff;
+        }
+
+        .btn-accent:hover { filter: brightness(1.07); }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body>
+
+    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[220] pointer-events-none opacity-0 -translate-y-3 transition-all duration-200 max-w-[92vw]">
+        <div class="surface-card backdrop-blur-md px-4 py-2 rounded-full shadow-xl flex items-center gap-2 text-xs font-semibold whitespace-nowrap">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+            <span id="toast-msg">Saved</span>
+        </div>
+    </div>
+
+    <div class="app-shell flex flex-col">
+        <header class="sticky top-0 z-30 backdrop-blur-xl border-b border-[var(--border-hairline)] px-3.5 py-2.5 space-y-2" style="background-color: color-mix(in srgb, var(--bg-shell) 92%, transparent);">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <div class="w-8 h-8 rounded-xl btn-accent flex items-center justify-center shrink-0 shadow-sm ring-1 ring-white/15">
+                        <svg viewBox="0 0 24 24" fill="none" class="w-4 h-4" aria-hidden="true">
+                            <path d="M5 7.5C5 6.12 6.12 5 7.5 5H13.5C14.88 5 16 6.12 16 7.5V16.5C16 17.88 14.88 19 13.5 19H7.5C6.12 19 5 17.88 5 16.5V7.5Z" stroke="currentColor" stroke-width="1.8"/>
+                            <path d="M8.5 8.5H12.5M8.5 11.5H12.5M8.5 14.5H10.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                            <circle cx="17.5" cy="16.5" r="3.5" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.6"/>
+                            <path d="M16.1 16.5L17.1 17.5L19.1 15.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <h1 class="text-sm font-bold tracking-tight truncate">ClassDesk</h1>
+                            <span id="sync-pill" class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full surface-elevated text-[var(--text-secondary)]">
+                                <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                                <span id="sync-label">Local</span>
+                            </span>
+                        </div>
+                        <p class="text-[10px] text-[var(--text-muted)] leading-tight truncate">Fees &amp; Roster Tracker</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="copyInviteLink()" title="Copy Room Invite Link"
+                        class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-mono font-semibold surface-elevated hover:opacity-85 transition">
+                        <i data-lucide="link" class="w-3 h-3 text-indigo-400"></i>
+                        <span id="header-room-code">-</span>
+                    </button>
+
+                    <button type="button" onclick="openEcPickerModal(false)"
+                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold surface-elevated hover:opacity-85 transition max-w-[112px]">
+                        <i data-lucide="user-check" class="w-3.5 h-3.5 text-indigo-400 shrink-0"></i>
+                        <span id="header-ec-name" class="truncate">Select EC</span>
+                    </button>
+
+                    <button type="button" onclick="toggleTheme()" id="theme-toggle-btn" aria-label="Toggle Light/Dark Mode"
+                        class="p-2 rounded-xl surface-elevated hover:opacity-85 transition">
+                        <i id="theme-icon" data-lucide="sun" class="w-4 h-4"></i>
+                    </button>
+
+                    <button type="button" onclick="openSettingsModal()" aria-label="Settings"
+                        class="p-2 rounded-xl surface-elevated hover:opacity-85 transition">
+                        <i data-lucide="settings" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="sm:hidden flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl surface-elevated text-[11px]">
+                <span class="font-mono font-semibold truncate">Room: <span id="mobile-room-code">-</span></span>
+                <button type="button" onclick="copyInviteLink()" class="px-2.5 py-0.5 rounded-lg font-semibold btn-accent text-[10px]">
+                    Copy Invite
+                </button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-1 p-1 rounded-2xl surface-elevated">
+                <button type="button" onclick="switchTab('roster')" id="tab-btn-roster" class="py-1.5 rounded-xl text-xs font-semibold btn-accent transition">
+                    Roster
+                </button>
+                <button type="button" onclick="switchTab('finance')" id="tab-btn-finance" class="py-1.5 rounded-xl text-xs font-semibold text-[var(--text-secondary)] transition">
+                    Finance
+                </button>
+                <button type="button" onclick="switchTab('logs')" id="tab-btn-logs" class="py-1.5 rounded-xl text-xs font-semibold text-[var(--text-secondary)] transition">
+                    Activity
+                </button>
+            </div>
+        </header>
+
+        <main class="flex-1 pb-8 px-3.5 pt-3 space-y-3">
+            <section id="tab-roster" class="space-y-3">
+                <div class="surface-card rounded-3xl p-3.5 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Items</span>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="toggleEditItemBar()" class="px-2.5 py-1 rounded-xl surface-elevated text-[11px] font-semibold inline-flex items-center gap-1 hover:opacity-90 transition">
+                                <i data-lucide="pencil" class="w-3 h-3 text-indigo-400"></i>
+                                <span>Edit Item</span>
+                            </button>
+                            <button type="button" onclick="toggleAddItemBar()" class="px-2.5 py-1 rounded-xl btn-accent text-[11px] font-semibold inline-flex items-center gap-1 transition">
+                                <i data-lucide="plus" class="w-3 h-3"></i>
+                                <span>Add Item</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="item-tabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+
+                    <div class="surface-elevated rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span id="active-item-name" class="font-bold truncate">Item 1</span>
+                            <span id="active-item-price" class="px-2 py-0.5 rounded-lg font-mono font-semibold shrink-0" style="background: var(--accent-soft); color: #a5b4fc;">0 MMK</span>
+                        </div>
+                        <button type="button" id="delete-item-trigger" onclick="promptDeleteItem()" class="text-[11px] font-semibold text-rose-400 hover:text-rose-300 shrink-0">
+                            Delete Item
+                        </button>
+                    </div>
+
+                    <div id="delete-item-confirm" class="hidden rounded-2xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                        <span id="delete-item-msg" class="text-rose-200 truncate">Delete this item?</span>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="cancelDeleteItem()" class="px-2.5 py-1 rounded-lg surface-elevated text-[11px] font-semibold">Cancel</button>
+                            <button type="button" onclick="confirmDeleteItem()" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-semibold">Confirm</button>
+                        </div>
+                    </div>
+
+                    <div id="add-item-bar" class="hidden surface-elevated rounded-2xl p-2.5 space-y-2">
+                        <div class="flex items-center gap-2">
+                            <input type="text" id="add-item-name" maxlength="36" placeholder="Item name..."
+                                onkeydown="if(event.key==='Enter'){event.preventDefault();submitAddItem();}"
+                                class="flex-1 min-w-0 surface-card rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                            <input type="number" id="add-item-price" min="0" step="100" value="0" placeholder="Price (MMK)"
+                                onkeydown="if(event.key==='Enter'){event.preventDefault();submitAddItem();}"
+                                class="w-28 surface-card rounded-xl px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                        </div>
+
+                        <div class="flex justify-end gap-2">
+                            <button type="button" onclick="toggleAddItemBar(false)" class="px-3 py-1 rounded-xl surface-card text-xs font-semibold text-[var(--text-muted)]">Cancel</button>
+                            <button type="button" onclick="submitAddItem()" class="px-3.5 py-1 rounded-xl btn-accent text-xs font-semibold">Create</button>
+                        </div>
+                    </div>
+
+                    <div id="edit-item-bar" class="hidden surface-elevated rounded-2xl p-2.5 space-y-2">
+                        <div class="flex items-center gap-2">
+                            <input type="text" id="edit-item-name" maxlength="36" placeholder="Item name..."
+                                onkeydown="if(event.key==='Enter'){event.preventDefault();submitEditItem();}"
+                                class="flex-1 min-w-0 surface-card rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                            <input type="number" id="edit-item-price" min="0" step="100" placeholder="Price (MMK)"
+                                onkeydown="if(event.key==='Enter'){event.preventDefault();submitEditItem();}"
+                                class="w-28 surface-card rounded-xl px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                        </div>
+                        <div class="flex justify-end gap-2">
+                            <button type="button" onclick="toggleEditItemBar(false)" class="px-3 py-1 rounded-xl surface-card text-xs font-semibold text-[var(--text-muted)]">Cancel</button>
+                            <button type="button" onclick="submitEditItem()" class="px-3.5 py-1 rounded-xl btn-accent text-xs font-semibold">Save</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="surface-card rounded-3xl p-3">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <div class="surface-elevated rounded-2xl p-2.5">
+                            <p class="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Target</p>
+                            <p id="kpi-target" class="text-sm font-bold font-mono mt-0.5 truncate">0 MMK</p>
+                            <p id="kpi-students-sub" class="text-[10px] text-[var(--text-muted)]">0 students</p>
+                        </div>
+                        <div class="surface-elevated rounded-2xl p-2.5">
+                            <p class="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">Paid</p>
+                            <p id="kpi-paid" class="text-base font-bold text-emerald-400 mt-0.5">0</p>
+                            <p id="kpi-paid-pct" class="text-[10px] text-[var(--text-muted)]">0%</p>
+                        </div>
+                        <div class="surface-elevated rounded-2xl p-2.5">
+                            <p class="text-[10px] font-semibold uppercase tracking-wider text-rose-400">Unpaid</p>
+                            <p id="kpi-unpaid" class="text-base font-bold text-rose-400 mt-0.5">0</p>
+                            <p id="kpi-rem-sub" class="text-[10px] text-[var(--text-muted)] truncate">0 left</p>
+                        </div>
+                        <div class="surface-elevated rounded-2xl p-2.5">
+                            <p class="text-[10px] font-semibold uppercase tracking-wider text-indigo-400">Collected</p>
+                            <p id="kpi-collected" class="text-sm font-bold font-mono text-indigo-400 mt-0.5 truncate">0 MMK</p>
+                            <p id="kpi-methods-sub" class="text-[10px] text-[var(--text-muted)] truncate">Cash 0 • KPay 0</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="surface-card rounded-3xl p-3.5 space-y-3">
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="openAddStudentModal()" class="flex-1 py-2 rounded-xl btn-accent text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                            <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Add Student
+                        </button>
+                        <button type="button" onclick="openBulkModal()" class="flex-1 py-2 rounded-xl surface-elevated text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                            <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Bulk Import
+                        </button>
+                        <button type="button" id="undo-import-btn" onclick="undoLastImport()" title="Undo Last Import"
+                            class="hidden px-2.5 py-2 rounded-xl surface-elevated text-amber-400 text-xs font-semibold flex items-center justify-center gap-1 border border-amber-500/30 transition">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                            <span class="hidden sm:inline">Undo</span>
+                        </button>
+                    </div>
+
+                    <div class="relative">
+                        <i data-lucide="search" class="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <input type="text" id="search-input" placeholder="Search roll or name..."
+                            class="w-full surface-elevated rounded-xl pl-9 pr-8 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                        <button type="button" id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)]">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                        <button type="button" data-filter="all" onclick="setFilter('all')" class="filter-pill shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold border">All</button>
+                        <button type="button" data-filter="paid" onclick="setFilter('paid')" class="filter-pill shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold border">Paid</button>
+                        <button type="button" data-filter="unpaid" onclick="setFilter('unpaid')" class="filter-pill shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold border">Unpaid</button>
+                        <button type="button" data-filter="cash" onclick="setFilter('cash')" class="filter-pill shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold border">Cash</button>
+                        <button type="button" data-filter="kpay" onclick="setFilter('kpay')" class="filter-pill shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold border">KPay</button>
+                    </div>
+
+                    <div id="student-list" class="space-y-2"></div>
+                    <div id="blank-roster-state" class="hidden surface-elevated rounded-2xl px-4 py-9 text-center space-y-2.5">
+                        <div class="w-11 h-11 rounded-2xl surface-card flex items-center justify-center mx-auto">
+                            <i data-lucide="users" class="w-5 h-5 text-indigo-400"></i>
+                        </div>
+                        <h3 class="text-sm font-bold">Blank Roster (0 Students)</h3>
+                        <p class="text-xs text-[var(--text-secondary)] max-w-xs mx-auto">
+                            Add students or paste a list with Bulk Import (<span class="font-mono">Auto Roll 1, 2, 3...</span>).
+                        </p>
+                        <div class="flex items-center justify-center gap-2 pt-1 flex-wrap">
+                            <button type="button" onclick="openAddStudentModal()" class="px-3.5 py-2 rounded-xl btn-accent text-xs font-semibold">+ Add Student</button>
+                            <button type="button" onclick="openBulkModal()" class="px-3.5 py-2 rounded-xl surface-card text-xs font-semibold">Bulk Import</button>
+                            <button type="button" onclick="loadSampleRoster()" class="px-3.5 py-2 rounded-xl surface-card text-xs font-semibold text-[var(--text-secondary)]">Sample</button>
+                        </div>
+                    </div>
+
+                    <div id="filter-empty-state" class="hidden surface-elevated rounded-2xl py-8 text-center text-xs text-[var(--text-muted)]">
+                        No matching students.
+                    </div>
+                </div>
+            </section>
+
+            <section id="tab-finance" class="hidden space-y-3">
+                <div class="surface-card rounded-3xl p-4 space-y-3.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <h2 class="text-sm font-bold">Finance Overview</h2>
+                            <p id="fin-item-subtitle" class="text-[11px] text-[var(--text-muted)] truncate">Item 1 • 0 MMK / student</p>
+                        </div>
+                        <button type="button" onclick="exportHandoverCSV()"
+                            class="px-2.5 py-1.5 rounded-xl btn-accent text-[11px] font-semibold inline-flex items-center gap-1 shrink-0">
+                            <i data-lucide="download" class="w-3 h-3"></i> Handover CSV
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <div class="surface-elevated rounded-2xl p-2.5">
+                            <p class="text-[10px] font-semibold text-[var(--text-muted)]">Paid / Unpaid</p>
+                            <p id="fin-counts" class="text-xs font-bold font-mono mt-0.5 truncate">0 / 0</p>
+                        </div>
+                        <div class="surface-elevated rounded-2xl p-2.5">
+                            <p class="text-[10px] font-semibold text-emerald-400">Collected</p>
+                            <p id="fin-collected" class="text-xs font-bold font-mono text-emerald-400 mt-0.5 truncate">0 MMK</p>
+                        </div>
+                        <div class="surface-elevated rounded-2xl p-2.5">
+                            <p class="text-[10px] font-semibold text-rose-400">Remaining</p>
+                            <p id="fin-remaining" class="text-xs font-bold font-mono text-rose-400 mt-0.5 truncate">0 MMK</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="surface-elevated rounded-2xl p-3">
+                            <div class="flex items-center justify-between text-[11px]">
+                                <span class="font-bold text-indigo-400">KPay</span>
+                                <span id="fin-kpay-count" class="font-mono text-[var(--text-muted)]">0 students</span>
+                            </div>
+                            <p id="fin-kpay-amount" class="text-sm font-bold font-mono mt-1">0 MMK</p>
+                        </div>
+                        <div class="surface-elevated rounded-2xl p-3">
+                            <div class="flex items-center justify-between text-[11px]">
+                                <span class="font-bold text-amber-400">Cash</span>
+                                <span id="fin-cash-count" class="font-mono text-[var(--text-muted)]">0 students</span>
+                            </div>
+                            <p id="fin-cash-amount" class="text-sm font-bold font-mono mt-1">0 MMK</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <div class="h-2.5 w-full rounded-full overflow-hidden surface-elevated flex">
+                            <div id="fin-bar-kpay" class="h-full transition-all duration-300" style="width:0%; background:#6366f1;"></div>
+                            <div id="fin-bar-cash" class="h-full bg-amber-400 transition-all duration-300" style="width:0%;"></div>
+                            <div id="fin-bar-rem" class="h-full bg-rose-500/60 transition-all duration-300" style="width:0%;"></div>
+                        </div>
+                        <div class="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                            <span>Indigo: KPay</span>
+                            <span>Amber: Cash</span>
+                            <span>Rose: Remaining</span>
+                        </div>
+                    </div>
+
+                    <div class="surface-elevated rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0">
+                            <p class="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Reconciliation</p>
+                            <p id="fin-reconciled-label" class="text-[11px] font-medium truncate">Not verified yet</p>
+                        </div>
+                        <button type="button" onclick="markReconciled()"
+                            class="px-3 py-1.5 rounded-xl surface-card border border-emerald-500/35 text-emerald-400 text-[11px] font-semibold shrink-0 hover:opacity-90 transition">
+                            Mark Checked
+                        </button>
+                    </div>
+                </div>
+
+                <div class="surface-card rounded-3xl p-4 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">Collector (EC) Breakdown</h3>
+                        <span class="text-[10px] text-[var(--text-muted)]">Active item</span>
+                    </div>
+                    <div id="fin-collector-list" class="space-y-2"></div>
+                </div>
+
+                <div class="surface-card rounded-3xl p-4 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">Per-Item Overview</h3>
+                        <span class="text-[10px] text-[var(--text-muted)]">Select item or open roster</span>
+                    </div>
+                    <div id="finance-items-table" class="space-y-2"></div>
+                </div>
+            </section>
+
+            <section id="tab-logs" class="hidden space-y-3">
+                <div class="surface-card rounded-3xl p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div>
+                            <h2 class="text-sm font-bold">Activity Log</h2>
+                            <p class="text-[11px] text-[var(--text-muted)]">Latest 80 entries</p>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="exportActivityCSV()" class="px-2.5 py-1.5 rounded-xl surface-elevated text-xs font-semibold">Activity CSV</button>
+                            <button type="button" onclick="exportJSON()" class="px-2.5 py-1.5 rounded-xl surface-elevated text-xs font-semibold">JSON Backup</button>
+                            <button type="button" onclick="clearLogs()" class="px-2.5 py-1.5 rounded-xl surface-elevated text-xs font-semibold text-rose-400">Clear</button>
+                        </div>
+                    </div>
+                    <div id="activity-log-list" class="space-y-2"></div>
+                    <div id="logs-empty" class="hidden surface-elevated rounded-2xl py-9 text-center text-xs text-[var(--text-muted)]">No activity yet.</div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="border-t border-[var(--border-hairline)] px-4 py-3 flex items-center justify-center">
+            <div class="surface-elevated rounded-full px-3.5 py-1.5 inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px] text-[var(--text-secondary)] max-w-full">
+                <span class="font-medium text-[var(--text-primary)] whitespace-nowrap">© 2026 ClassDesk</span>
+                <span class="text-[var(--text-muted)] select-none" aria-hidden="true">•</span>
+                <a id="footer-telegram-link" href="https://t.me/Tenebris_Vane" target="_blank" rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1 font-mono font-semibold text-indigo-400 hover:text-indigo-300 transition whitespace-nowrap">
+                    <i data-lucide="send" class="w-3 h-3 shrink-0"></i>
+                    <span id="footer-telegram-handle">@Tenebris_Vane</span>
+                </a>
+            </div>
+        </footer>
+    </div>
+
+    <div id="ec-picker-modal" class="fixed inset-0 z-[150] hidden flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div class="surface-card rounded-3xl max-w-sm w-full p-5 space-y-3.5 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-sm font-bold">Select EC Member</h3>
+                    <p id="ec-picker-subtitle" class="text-[11px] text-[var(--text-muted)]">Choose an EC name before updating records</p>
+                </div>
+                <button type="button" onclick="closeEcPickerModal()" class="p-1 rounded-lg surface-elevated"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div id="ec-picker-chips" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto no-scrollbar"></div>
+            <div class="flex gap-2">
+                <input type="text" id="ec-custom-input" maxlength="40" placeholder="Add or type EC name..."
+                    onkeydown="if(event.key==='Enter'){event.preventDefault();saveEcSelection(true);}"
+                    class="flex-1 min-w-0 surface-elevated rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                <button type="button" onclick="addEcMemberToRoom()" class="px-3 py-2 rounded-xl surface-elevated text-xs font-semibold">Add</button>
+            </div>
+            <div class="flex gap-2">
+                <button type="button" onclick="closeEcPickerModal()" class="flex-1 py-2.5 rounded-xl surface-elevated text-xs font-semibold">Cancel</button>
+                <button type="button" onclick="saveEcSelection(false)" class="flex-1 py-2.5 rounded-xl btn-accent text-xs font-semibold">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="settings-modal" class="fixed inset-0 z-[140] hidden flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div class="surface-card rounded-3xl max-w-md w-full p-5 space-y-3.5 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-sm font-bold">Settings</h3>
+                    <p id="settings-sync-status" class="text-[11px] text-[var(--text-muted)]">Local</p>
+                </div>
+                <button type="button" onclick="closeSettingsModal()" class="p-1 rounded-lg surface-elevated"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+
+            <div class="surface-elevated rounded-2xl p-3 space-y-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Room</span>
+                <div class="flex items-center gap-2">
+                    <input type="text" id="settings-room-code" placeholder="Enter room code"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();switchRoomFromInput();}"
+                        class="flex-1 min-w-0 surface-card rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase">
+                    <button type="button" onclick="switchRoomFromInput()" class="px-3 py-2 rounded-xl surface-card text-xs font-semibold shrink-0">Switch</button>
+                    <button type="button" onclick="generateNewRoom()" class="px-3 py-2 rounded-xl btn-accent text-xs font-semibold shrink-0">New Room</button>
+                </div>
+            </div>
+
+            <div class="surface-elevated rounded-2xl p-3 space-y-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Footer Telegram Username</span>
+                <input type="text" id="settings-telegram-handle" placeholder="@Tenebris_Vane"
+                    class="w-full surface-card rounded-xl px-3 py-2 text-xs font-mono">
+            </div>
+
+            <div class="surface-elevated rounded-2xl p-3 space-y-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Firebase Config (Realtime DB v10)</span>
+                <input type="text" id="fb-apiKey" placeholder="apiKey" class="w-full surface-card rounded-xl px-3 py-2 text-xs">
+                <input type="text" id="fb-authDomain" placeholder="authDomain" class="w-full surface-card rounded-xl px-3 py-2 text-xs">
+                <input type="text" id="fb-databaseURL" placeholder="databaseURL (https://...firebasedatabase.app)" class="w-full surface-card rounded-xl px-3 py-2 text-xs">
+                <div class="grid grid-cols-2 gap-2">
+                    <input type="text" id="fb-projectId" placeholder="projectId" class="surface-card rounded-xl px-3 py-2 text-xs">
+                    <input type="text" id="fb-storageBucket" placeholder="storageBucket" class="surface-card rounded-xl px-3 py-2 text-xs">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <input type="text" id="fb-messagingSenderId" placeholder="messagingSenderId" class="surface-card rounded-xl px-3 py-2 text-xs">
+                    <input type="text" id="fb-appId" placeholder="appId" class="surface-card rounded-xl px-3 py-2 text-xs">
+                </div>
+                <button type="button" onclick="disconnectToLocal()" class="w-full py-2 rounded-xl surface-card text-xs font-semibold text-amber-400">
+                    Disconnect / Use Local
+                </button>
+            </div>
+
+            <div class="flex gap-2">
+                <button type="button" onclick="closeSettingsModal()" class="flex-1 py-2.5 rounded-xl surface-elevated text-xs font-semibold">Close</button>
+                <button type="button" onclick="saveSettingsAndConnect()" class="flex-1 py-2.5 rounded-xl btn-accent text-xs font-semibold">Save &amp; Connect</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="add-student-modal" class="fixed inset-0 z-[140] hidden flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div class="surface-card rounded-3xl max-w-sm w-full p-5 space-y-3 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold">Add Student</h3>
+                <button type="button" onclick="closeAddStudentModal()" class="p-1 rounded-lg surface-elevated"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <input type="text" id="add-student-name" placeholder="Student name"
+                onkeydown="if(event.key==='Enter'){event.preventDefault();saveStudent();}"
+                class="w-full surface-elevated rounded-xl px-3 py-2 text-sm">
+            <input type="number" id="add-student-roll" min="1" placeholder="Roll #"
+                onkeydown="if(event.key==='Enter'){event.preventDefault();saveStudent();}"
+                class="w-full surface-elevated rounded-xl px-3 py-2 text-sm font-mono">
+            <div class="flex gap-2">
+                <button type="button" onclick="closeAddStudentModal()" class="flex-1 py-2.5 rounded-xl surface-elevated text-xs font-semibold">Cancel</button>
+                <button type="button" onclick="saveStudent()" class="flex-1 py-2.5 rounded-xl btn-accent text-xs font-semibold">Add</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="bulk-modal" class="fixed inset-0 z-[140] hidden flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div class="surface-card rounded-3xl max-w-md w-full p-5 space-y-3 shadow-2xl">
+            <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <h3 class="text-sm font-bold">Bulk Import</h3>
+                    <p class="text-[11px] text-[var(--text-muted)]">Paste names (newline, comma, or tab from Excel/Sheets)</p>
+                </div>
+                <button type="button" onclick="closeBulkModal()" class="p-1 rounded-lg surface-elevated shrink-0"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+
+            <div class="surface-elevated rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                <span class="font-mono font-semibold truncate">Room: <span id="bulk-ctx-room" class="text-indigo-400">-</span></span>
+                <span class="font-semibold truncate">Item: <span id="bulk-ctx-item" class="text-indigo-400">-</span></span>
+            </div>
+
+            <textarea id="bulk-textarea" rows="6"
+                placeholder="Mg Mg&#10;Su Su&#10;3, Aung Aung&#10;4&#9;May Thu"
+                class="w-full surface-elevated rounded-xl p-3 text-xs resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500/40"></textarea>
+
+            <div class="flex items-center justify-between gap-2 text-xs">
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" id="bulk-auto-roll" checked class="rounded accent-indigo-500">
+                    <span class="font-semibold">Auto Roll (1, 2, 3...)</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" id="bulk-replace" class="rounded accent-indigo-500">
+                    <span class="font-semibold text-rose-400">Replace Roster</span>
+                </label>
+            </div>
+
+            <div class="flex gap-2">
+                <button type="button" onclick="closeBulkModal()" class="flex-1 py-2.5 rounded-xl surface-elevated text-xs font-semibold">Cancel</button>
+                <button type="button" onclick="applyBulkImport()" class="flex-1 py-2.5 rounded-xl btn-accent text-xs font-semibold">Import</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="confirm-modal" class="fixed inset-0 z-[180] hidden flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div class="surface-card rounded-3xl max-w-xs w-full p-5 text-center space-y-3.5 shadow-2xl">
+            <div class="w-10 h-10 rounded-2xl bg-rose-500/15 text-rose-400 flex items-center justify-center mx-auto">
+                <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+            </div>
+            <div class="space-y-1">
+                <h3 id="confirm-title" class="text-sm font-bold">Confirm Action?</h3>
+                <p id="confirm-desc" class="text-xs text-[var(--text-secondary)]">This action cannot be undone.</p>
+            </div>
+            <div class="flex gap-2">
+                <button type="button" onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl surface-elevated text-xs font-semibold">Cancel</button>
+                <button type="button" id="confirm-action-btn" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        const THEME_KEY = 'classdesk_theme_v1';
+        const ROOM_KEY = 'classdesk_room_v1';
+        const FB_CFG_KEY = 'classdesk_fb_cfg_v1';
+        const EC_NAME_KEY = 'classdesk_ec_name_v1';
+        const TG_HANDLE_KEY = 'classdesk_tg_handle_v1';
+        const ROOM_DATA_PREFIX = 'classdesk_data_';
+        const UNDO_IMPORT_PREFIX = 'classdesk_undo_import_';
+        const LOG_CAP = 80;
+        const DEFAULT_EC_MEMBERS = ['EC 1', 'EC 2', 'EC 3', 'EC 4'];
+        const DEFAULT_TG_HANDLE = 'Tenebris_Vane';
+
+        let fbSdk = null;
+        async function getFirebaseSdk() {
+            if (fbSdk) return fbSdk;
+            try {
+                const [appMod, dbMod] = await Promise.all([
+                    import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
+                    import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js')
+                ]);
+                fbSdk = { ...appMod, ...dbMod };
+                return fbSdk;
+            } catch {
+                return null;
+            }
+        }
+
+        let fbApp = null;
+        let fbDb = null;
+        let roomDbRef = null;
+        let syncMode = 'local';
+        let suppressRemote = false;
+        let activeTab = 'roster';
+        let activeFilter = 'all';
+        let pendingConfirmAction = null;
+        let pendingEcCallback = null;
+        let toastTimer = null;
+
+        let ecName = safeGetStorage(EC_NAME_KEY).trim();
+        let ecDraftName = ecName || DEFAULT_EC_MEMBERS[0];
+        let telegramHandle = normalizeTelegramHandle(safeGetStorage(TG_HANDLE_KEY) || DEFAULT_TG_HANDLE);
+        let fbConfig = loadJson(FB_CFG_KEY, {
+            apiKey: '',
+            authDomain: '',
+            databaseURL: '',
+            projectId: '',
+            storageBucket: '',
+            messagingSenderId: '',
+            appId: ''
+        });
+        let roomCode = '';
+        let roomState = createBlankRoom('');
+
+        function safeGetStorage(key) {
+            try {
+                return localStorage.getItem(key) || '';
+            } catch {
+                return '';
+            }
+        }
+
+        function safeSetStorage(key, value) {
+            try {
+                localStorage.setItem(key, value);
+            } catch {}
+        }
+
+        function safeRemoveStorage(key) {
+            try {
+                localStorage.removeItem(key);
+            } catch {}
+        }
+
+        function refreshIcons() {
+            try {
+                if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                    window.lucide.createIcons();
+                }
+            } catch {}
+        }
+
+        function normalizeTelegramHandle(raw) {
+            const cleaned = String(raw || '')
+                .trim()
+                .replace(/^https?:\/\/(t\.me|telegram\.me)\//i, '')
+                .replace(/^@+/, '')
+                .replace(/[^A-Za-z0-9_]/g, '');
+            return cleaned || DEFAULT_TG_HANDLE;
+        }
+
+        function renderTelegramFooter() {
+            const link = document.getElementById('footer-telegram-link');
+            const label = document.getElementById('footer-telegram-handle');
+            const handle = normalizeTelegramHandle(telegramHandle);
+            if (link) link.href = `https://t.me/${handle}`;
+            if (label) label.textContent = `@${handle}`;
+        }
+
+        function loadJson(key, fallback) {
+            try {
+                const raw = safeGetStorage(key);
+                return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
+            } catch {
+                return fallback;
+            }
+        }
+
+        function nowLabel() {
+            const d = new Date();
+            return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        }
+
+        function sanitizePrice(val) {
+            const n = Number(val);
+            return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+        }
+
+        function normalizeMethod(m) {
+            const s = String(m || '').trim().toLowerCase();
+            return (s === 'kpay' || s === 'kbzpay') ? 'KPay' : 'Cash';
+        }
+
+        function normalizeName(s) {
+            return String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+        }
+
+        function formatMmk(amount) {
+            return `${Math.max(0, Math.floor(Number(amount) || 0)).toLocaleString('en-US')} MMK`;
+        }
+
+        function generateSecureRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            const bytes = new Uint8Array(6);
+            if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+                window.crypto.getRandomValues(bytes);
+            } else {
+                for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+            }
+            return Array.from(bytes, b => chars[b % chars.length]).join('');
+        }
+
+        function getRoomFromHash() {
+            const m = (window.location.hash || '').match(/room=([A-Za-z0-9_-]+)/);
+            return m ? m[1].toUpperCase() : '';
+        }
+
+        function syncHashRoom(code) {
+            if (!code) return;
+            try {
+                history.replaceState(null, '', '#room=' + encodeURIComponent(code));
+            } catch {
+                try { window.location.hash = 'room=' + encodeURIComponent(code); } catch {}
+            }
+        }
+
+        function createBlankRoom(code) {
+            return {
+                meta: {
+                    roomCode: code || '',
+                    activeItemId: 'item_1',
+                    ecMembers: [...DEFAULT_EC_MEMBERS]
+                },
+                items: {
+                    item_1: { id: 'item_1', name: 'Item 1', price: 0, createdAt: nowLabel() }
+                },
+                students: {},
+                entries: { item_1: {} },
+                reconciled: {},
+                activity: []
+            };
+        }
+
+        function normalizeRoom(raw, code) {
+            const base = createBlankRoom(code || raw?.meta?.roomCode || '');
+            if (!raw || typeof raw !== 'object') return base;
+
+            const members = Array.isArray(raw.meta?.ecMembers) ? raw.meta.ecMembers : [];
+            base.meta = {
+                roomCode: code || raw.meta?.roomCode || '',
+                activeItemId: raw.meta?.activeItemId || raw.meta?.activeBookId || 'item_1',
+                ecMembers: Array.from(new Set([...DEFAULT_EC_MEMBERS, ...members].map(s => String(s || '').trim()).filter(Boolean)))
+            };
+
+            const rawItems = (raw.items && typeof raw.items === 'object') ? raw.items : {};
+            const items = {};
+            let idx = 1;
+            Object.entries(rawItems).forEach(([key, b]) => {
+                if (!b || typeof b !== 'object') return;
+                const id = b.id || key;
+                const name = String(b.name || key || `Item ${idx}`).trim() || `Item ${idx}`;
+                items[id] = {
+                    id,
+                    name,
+                    price: sanitizePrice(b.price),
+                    createdAt: b.createdAt || nowLabel()
+                };
+                idx++;
+            });
+
+            if (!Object.keys(items).length) {
+                items.item_1 = { id: 'item_1', name: 'Item 1', price: 0, createdAt: nowLabel() };
+            }
+            base.items = items;
+            if (!base.items[base.meta.activeItemId]) {
+                base.meta.activeItemId = Object.keys(base.items)[0];
+            }
+
+            const srcStudents = (raw.students && typeof raw.students === 'object') ? raw.students : {};
+            const students = {};
+            Object.entries(srcStudents).forEach(([sid, st]) => {
+                if (!st || typeof st !== 'object') return;
+                students[sid] = {
+                    id: st.id || sid,
+                    roll: Math.max(1, parseInt(st.roll, 10) || 1),
+                    name: String(st.name || '').trim()
+                };
+            });
+            base.students = students;
+
+            const isolatedEntries = {};
+            Object.keys(base.items).forEach(iid => { isolatedEntries[iid] = {}; });
+
+            const srcEntries = (raw.entries && typeof raw.entries === 'object') ? raw.entries : {};
+            Object.entries(srcEntries).forEach(([iid, studentMap]) => {
+                if (!base.items[iid] || !studentMap || typeof studentMap !== 'object') return;
+                Object.entries(studentMap).forEach(([sid, e]) => {
+                    if (!e || typeof e !== 'object') return;
+                    const paid = !!e.paid;
+                    isolatedEntries[iid][sid] = paid
+                        ? {
+                            paid: true,
+                            method: normalizeMethod(e.method),
+                            paidAmount: e.paidAmount !== undefined ? sanitizePrice(e.paidAmount) : sanitizePrice(base.items[iid].price),
+                            paidBy: String(e.paidBy || e.updatedBy || 'EC').trim(),
+                            updatedAt: String(e.updatedAt || '')
+                        }
+                        : {
+                            paid: false,
+                            method: '',
+                            paidAmount: 0,
+                            paidBy: '',
+                            updatedAt: String(e.updatedAt || '')
+                        };
+                });
+            });
+
+            base.entries = isolatedEntries;
+            base.reconciled = (raw.reconciled && typeof raw.reconciled === 'object') ? raw.reconciled : {};
+            base.activity = Array.isArray(raw.activity) ? raw.activity.slice(0, LOG_CAP) : [];
+            return base;
+        }
+
+        function saveLocalRoom() {
+            if (!roomCode) return;
+            safeSetStorage(ROOM_KEY, roomCode);
+            safeSetStorage(ROOM_DATA_PREFIX + roomCode, JSON.stringify(roomState));
+        }
+
+        function loadLocalRoom(code) {
+            try {
+                const raw = safeGetStorage(ROOM_DATA_PREFIX + code);
+                if (raw) return normalizeRoom(JSON.parse(raw), code);
+            } catch {}
+            return createBlankRoom(code);
+        }
+
+        function saveUndoSnapshot() {
+            if (!roomCode) return;
+            try {
+                const snapshot = {
+                    savedAt: nowLabel(),
+                    students: JSON.parse(JSON.stringify(roomState.students || {})),
+                    entries: JSON.parse(JSON.stringify(roomState.entries || {}))
+                };
+                safeSetStorage(UNDO_IMPORT_PREFIX + roomCode, JSON.stringify(snapshot));
+            } catch {}
+        }
+
+        function getUndoSnapshot() {
+            if (!roomCode) return null;
+            try {
+                const raw = safeGetStorage(UNDO_IMPORT_PREFIX + roomCode);
+                return raw ? JSON.parse(raw) : null;
+            } catch {
+                return null;
+            }
+        }
+
+        function clearUndoSnapshot() {
+            if (!roomCode) return;
+            safeRemoveStorage(UNDO_IMPORT_PREFIX + roomCode);
+        }
+
+        function escapeHtml(s) {
+            return String(s || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            el.classList.remove('opacity-0', '-translate-y-3');
+            el.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                el.classList.add('opacity-0', '-translate-y-3');
+                el.classList.remove('opacity-100', 'translate-y-0');
+            }, 2200);
+        }
+
+        function applyTheme(mode) {
+            const isLight = mode === 'light';
+            document.documentElement.classList.toggle('dark', !isLight);
+            safeSetStorage(THEME_KEY, isLight ? 'light' : 'dark');
+            const icon = document.getElementById('theme-icon');
+            if (icon) icon.setAttribute('data-lucide', isLight ? 'moon' : 'sun');
+            refreshIcons();
+        }
+        window.toggleTheme = () => applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
+
+        function updateSyncPill() {
+            const dot = document.getElementById('sync-dot');
+            const label = document.getElementById('sync-label');
+            const status = document.getElementById('settings-sync-status');
+            if (syncMode === 'live') {
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+                label.textContent = 'Live';
+                if (status) status.textContent = `Live • ecRooms/${roomCode}`;
+            } else if (syncMode === 'offline') {
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-400';
+                label.textContent = 'Offline';
+                if (status) status.textContent = 'Offline • Local fallback';
+            } else {
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+                label.textContent = 'Local';
+                if (status) status.textContent = 'Local (localStorage mode)';
+            }
+        }
+
+        function applyPatchLocally(patch) {
+            Object.entries(patch).forEach(([path, val]) => {
+                const parts = path.split('/');
+                let cur = roomState;
+                for (let i = 0; i < parts.length - 1; i++) {
+                    const k = parts[i];
+                    if (!cur[k] || typeof cur[k] !== 'object') cur[k] = {};
+                    cur = cur[k];
+                }
+                const last = parts[parts.length - 1];
+                if (val === null) delete cur[last];
+                else cur[last] = val;
+            });
+            roomState = normalizeRoom(roomState, roomCode);
+        }
+
+        async function deltaUpdate(patch, logText = '') {
+            const actor = ecName || 'EC';
+            const fullPatch = { ...patch };
+            if (logText) {
+                const item = getActiveItem();
+                const entry = {
+                    id: 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+                    ec: actor,
+                    item: item ? item.name : '',
+                    text: logText,
+                    time: nowLabel()
+                };
+                fullPatch.activity = [entry, ...(roomState.activity || [])].slice(0, LOG_CAP);
+            }
+            applyPatchLocally(fullPatch);
+            saveLocalRoom();
+            render();
+
+            if (fbDb && roomCode && syncMode === 'live' && fbSdk) {
+                suppressRemote = true;
+                try {
+                    await fbSdk.update(fbSdk.ref(fbDb, `ecRooms/${roomCode}`), fullPatch);
+                } catch {
+                    syncMode = 'offline';
+                    updateSyncPill();
+                } finally {
+                    setTimeout(() => { suppressRemote = false; }, 120);
+                }
+            }
+        }
+
+        function requireEc(actionFn) {
+            if (ecName) {
+                actionFn();
+                return;
+            }
+            pendingEcCallback = actionFn;
+            openEcPickerModal(true);
+        }
+
+        async function disconnectFirebase() {
+            const sdk = fbSdk;
+            if (roomDbRef && sdk) {
+                try { sdk.off(roomDbRef); } catch {}
+                roomDbRef = null;
+            }
+            if (fbApp && sdk) {
+                try { await sdk.deleteApp(fbApp); } catch {}
+                fbApp = null;
+                fbDb = null;
+            }
+        }
+
+        async function connectFirebase(code, silent = false) {
+            if (!fbConfig.apiKey || !fbConfig.databaseURL || !code) {
+                syncMode = 'local';
+                updateSyncPill();
+                return false;
+            }
+            const sdk = await getFirebaseSdk();
+            if (!sdk) {
+                syncMode = 'offline';
+                updateSyncPill();
+                if (!silent) showToast('Firebase SDK unavailable');
+                return false;
+            }
+            await disconnectFirebase();
+            try {
+                fbApp = sdk.initializeApp({
+                    apiKey: fbConfig.apiKey.trim(),
+                    authDomain: (fbConfig.authDomain || '').trim(),
+                    databaseURL: fbConfig.databaseURL.trim(),
+                    projectId: (fbConfig.projectId || '').trim(),
+                    storageBucket: (fbConfig.storageBucket || '').trim(),
+                    messagingSenderId: (fbConfig.messagingSenderId || '').trim(),
+                    appId: (fbConfig.appId || '').trim()
+                }, 'classdesk_' + Date.now());
+                fbDb = sdk.getDatabase(fbApp);
+                roomDbRef = sdk.ref(fbDb, `ecRooms/${code}`);
+                syncMode = 'live';
+                updateSyncPill();
+
+                sdk.onValue(roomDbRef, (snap) => {
+                    if (suppressRemote) return;
+                    const val = snap.val();
+                    if (val) {
+                        roomState = normalizeRoom(val, code);
+                        saveLocalRoom();
+                        render();
+                    } else {
+                        suppressRemote = true;
+                        sdk.set(roomDbRef, roomState).catch(() => {}).finally(() => { suppressRemote = false; });
+                    }
+                }, () => {
+                    syncMode = 'offline';
+                    updateSyncPill();
+                });
+                if (!silent) showToast('Connected to Firebase');
+                return true;
+            } catch {
+                syncMode = 'offline';
+                updateSyncPill();
+                if (!silent) showToast('Connection failed');
+                return false;
+            }
+        }
+
+        const getItems = () => Object.values(roomState.items || {});
+        const getActiveItem = () => {
+            const list = getItems();
+            return list.length ? (roomState.items[roomState.meta.activeItemId] || list[0]) : null;
+        };
+        const getStudents = () => Object.values(roomState.students || {}).sort((a, b) => (a.roll || 0) - (b.roll || 0));
+        const getEntry = (itemId, sid) => {
+            const e = (itemId && roomState.entries?.[itemId]?.[sid]) || {};
+            return e.paid
+                ? {
+                    paid: true,
+                    method: normalizeMethod(e.method),
+                    paidAmount: e.paidAmount !== undefined ? sanitizePrice(e.paidAmount) : sanitizePrice(roomState.items?.[itemId]?.price),
+                    paidBy: String(e.paidBy || 'EC'),
+                    updatedAt: e.updatedAt || ''
+                }
+                : { paid: false, method: '', paidAmount: 0, paidBy: '', updatedAt: e.updatedAt || '' };
+        };
+
+        function computeItemFinance(item, students) {
+            const price = sanitizePrice(item?.price);
+            const totalStudents = students.length;
+            const targetTotal = price * totalStudents;
+            let paidCount = 0, kpayCount = 0, cashCount = 0;
+            let collectedTotal = 0, kpayAmount = 0, cashAmount = 0;
+            const collectors = {};
+
+            students.forEach(st => {
+                const e = item ? getEntry(item.id, st.id) : { paid: false };
+                if (e.paid) {
+                    const amt = e.paidAmount;
+                    paidCount++;
+                    collectedTotal += amt;
+                    const who = e.paidBy || 'EC';
+                    if (!collectors[who]) collectors[who] = { name: who, kpay: 0, cash: 0, count: 0 };
+                    collectors[who].count++;
+
+                    if (normalizeMethod(e.method) === 'KPay') {
+                        kpayCount++;
+                        kpayAmount += amt;
+                        collectors[who].kpay += amt;
+                    } else {
+                        cashCount++;
+                        cashAmount += amt;
+                        collectors[who].cash += amt;
+                    }
+                }
+            });
+
+            const unpaidCount = Math.max(0, totalStudents - paidCount);
+            const remainingTotal = unpaidCount * price;
+            return {
+                price, totalStudents, targetTotal, collectedTotal, remainingTotal,
+                paidCount, unpaidCount, kpayCount, cashCount, kpayAmount, cashAmount,
+                collectors: Object.values(collectors).sort((a, b) => (b.kpay + b.cash) - (a.kpay + a.cash))
+            };
+        }
+
+        window.switchTab = (tab) => {
+            activeTab = tab;
+            document.getElementById('tab-roster').classList.toggle('hidden', tab !== 'roster');
+            document.getElementById('tab-finance').classList.toggle('hidden', tab !== 'finance');
+            document.getElementById('tab-logs').classList.toggle('hidden', tab !== 'logs');
+            ['roster', 'finance', 'logs'].forEach(t => {
+                const btn = document.getElementById(`tab-btn-${t}`);
+                btn.className = t === tab
+                    ? 'py-1.5 rounded-xl text-xs font-semibold btn-accent transition'
+                    : 'py-1.5 rounded-xl text-xs font-semibold text-[var(--text-secondary)] transition';
+            });
+            render();
+        };
+
+        window.setFilter = (f) => {
+            activeFilter = f;
+            document.querySelectorAll('.filter-pill').forEach(btn => {
+                const active = btn.dataset.filter === f;
+                btn.className = active
+                    ? 'filter-pill shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold border btn-accent border-transparent'
+                    : 'filter-pill shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold border surface-elevated text-[var(--text-secondary)]';
+            });
+            renderRoster(getActiveItem(), getStudents(), computeItemFinance(getActiveItem(), getStudents()));
+            refreshIcons();
+        };
+
+        window.clearSearch = () => {
+            document.getElementById('search-input').value = '';
+            document.getElementById('clear-search-btn').classList.add('hidden');
+            renderRoster(getActiveItem(), getStudents(), computeItemFinance(getActiveItem(), getStudents()));
+            refreshIcons();
+        };
+
+        window.selectItem = (itemId) => {
+            if (!roomState.items?.[itemId]) return;
+            document.getElementById('edit-item-bar').classList.add('hidden');
+            document.getElementById('delete-item-confirm').classList.add('hidden');
+            deltaUpdate({ 'meta/activeItemId': itemId });
+        };
+
+        window.selectItemFromFinance = (itemId, goToRoster = false) => {
+            if (!roomState.items?.[itemId]) return;
+            document.getElementById('edit-item-bar').classList.add('hidden');
+            document.getElementById('delete-item-confirm').classList.add('hidden');
+            if (goToRoster) {
+                activeTab = 'roster';
+                document.getElementById('tab-roster').classList.remove('hidden');
+                document.getElementById('tab-finance').classList.add('hidden');
+                document.getElementById('tab-logs').classList.add('hidden');
+                ['roster', 'finance', 'logs'].forEach(t => {
+                    const btn = document.getElementById(`tab-btn-${t}`);
+                    btn.className = t === 'roster'
+                        ? 'py-1.5 rounded-xl text-xs font-semibold btn-accent transition'
+                        : 'py-1.5 rounded-xl text-xs font-semibold text-[var(--text-secondary)] transition';
+                });
+            }
+            deltaUpdate({ 'meta/activeItemId': itemId });
+            showToast(goToRoster ? `Opened ${roomState.items[itemId].name} in Roster` : `Switched to ${roomState.items[itemId].name}`);
+        };
+
+        window.toggleAddItemBar = (forceOpen) => {
+            const bar = document.getElementById('add-item-bar');
+            document.getElementById('edit-item-bar').classList.add('hidden');
+            document.getElementById('delete-item-confirm').classList.add('hidden');
+            const open = typeof forceOpen === 'boolean' ? forceOpen : bar.classList.contains('hidden');
+            bar.classList.toggle('hidden', !open);
+            if (open) {
+                document.getElementById('add-item-name').value = '';
+                document.getElementById('add-item-price').value = '0';
+                setTimeout(() => document.getElementById('add-item-name').focus(), 30);
+            }
+        };
+
+        window.submitAddItem = () => requireEc(async () => {
+            const idx = getItems().length + 1;
+            const name = (document.getElementById('add-item-name').value || '').trim() || `Item ${idx}`;
+            const price = sanitizePrice(document.getElementById('add-item-price').value);
+            const id = 'item_' + Date.now();
+            document.getElementById('add-item-bar').classList.add('hidden');
+            await deltaUpdate({
+                [`items/${id}`]: { id, name, price, createdAt: nowLabel() },
+                [`entries/${id}`]: {},
+                'meta/activeItemId': id
+            }, `Added item ${name} (${formatMmk(price)})`);
+            showToast(`Added ${name}`);
+        });
+
+        window.toggleEditItemBar = (forceOpen) => {
+            const active = getActiveItem();
+            if (!active) return;
+            const bar = document.getElementById('edit-item-bar');
+            document.getElementById('add-item-bar').classList.add('hidden');
+            document.getElementById('delete-item-confirm').classList.add('hidden');
+            const open = typeof forceOpen === 'boolean' ? forceOpen : bar.classList.contains('hidden');
+            bar.classList.toggle('hidden', !open);
+            if (open) {
+                document.getElementById('edit-item-name').value = active.name || '';
+                document.getElementById('edit-item-price').value = String(sanitizePrice(active.price));
+                setTimeout(() => document.getElementById('edit-item-name').focus(), 30);
+            }
+        };
+
+        window.submitEditItem = () => requireEc(async () => {
+            const active = getActiveItem();
+            if (!active) return;
+            const nextName = (document.getElementById('edit-item-name').value || '').trim();
+            if (!nextName) { showToast('Enter an item name'); return; }
+            const nextPrice = sanitizePrice(document.getElementById('edit-item-price').value);
+            document.getElementById('edit-item-bar').classList.add('hidden');
+            if (nextName === active.name && nextPrice === sanitizePrice(active.price)) return;
+            await deltaUpdate({
+                [`items/${active.id}/name`]: nextName,
+                [`items/${active.id}/price`]: nextPrice
+            }, `Updated item ${nextName} (${formatMmk(nextPrice)})`);
+            showToast(`Saved ${nextName}`);
+        });
+
+        window.promptDeleteItem = () => {
+            const items = getItems();
+            const active = getActiveItem();
+            if (!active) return;
+            if (items.length <= 1) { showToast('At least 1 item required'); return; }
+            document.getElementById('add-item-bar').classList.add('hidden');
+            document.getElementById('edit-item-bar').classList.add('hidden');
+            document.getElementById('delete-item-msg').textContent = `Delete "${active.name}"?`;
+            document.getElementById('delete-item-confirm').classList.remove('hidden');
+        };
+
+        window.cancelDeleteItem = () => document.getElementById('delete-item-confirm').classList.add('hidden');
+
+        window.confirmDeleteItem = () => requireEc(async () => {
+            const items = getItems();
+            const target = getActiveItem();
+            if (!target || items.length <= 1) return;
+            const fallback = items.find(b => b.id !== target.id);
+            document.getElementById('delete-item-confirm').classList.add('hidden');
+            const patch = {
+                [`items/${target.id}`]: null,
+                [`entries/${target.id}`]: null,
+                [`reconciled/${target.id}`]: null
+            };
+            if (fallback) patch['meta/activeItemId'] = fallback.id;
+            await deltaUpdate(patch, `Deleted item ${target.name}`);
+            showToast(`Deleted ${target.name}`);
+        });
+
+        function renderEcChips() {
+            const wrap = document.getElementById('ec-picker-chips');
+            const members = Array.from(new Set([...DEFAULT_EC_MEMBERS, ...(roomState.meta?.ecMembers || []), ecName].map(s => String(s || '').trim()).filter(Boolean)));
+            wrap.innerHTML = members.map(name => {
+                const active = name.toLowerCase() === (ecDraftName || '').trim().toLowerCase();
+                return `<button type="button" onclick="pickEcChip('${escapeHtml(name).replace(/'/g, '&#39;')}')" class="px-3 py-1.5 rounded-full text-xs font-semibold border ${active ? 'btn-accent border-transparent' : 'surface-elevated text-[var(--text-secondary)]'}">${escapeHtml(name)}</button>`;
+            }).join('');
+        }
+
+        window.openEcPickerModal = (isRequired) => {
+            ecDraftName = ecName || DEFAULT_EC_MEMBERS[0];
+            document.getElementById('ec-custom-input').value = '';
+            document.getElementById('ec-picker-subtitle').textContent = isRequired
+                ? 'Select an EC member before updating records'
+                : 'Choose an EC chip or add a new member';
+            renderEcChips();
+            document.getElementById('ec-picker-modal').classList.remove('hidden');
+            refreshIcons();
+        };
+        window.closeEcPickerModal = () => {
+            pendingEcCallback = null;
+            document.getElementById('ec-picker-modal').classList.add('hidden');
+        };
+        window.pickEcChip = (name) => { ecDraftName = name; renderEcChips(); };
+        window.addEcMemberToRoom = async () => {
+            const input = document.getElementById('ec-custom-input');
+            const name = (input.value || '').trim();
+            if (!name) return;
+            const members = Array.from(new Set([...(roomState.meta?.ecMembers || []), name]));
+            ecDraftName = name;
+            input.value = '';
+            await deltaUpdate({ 'meta/ecMembers': members });
+            renderEcChips();
+            showToast(`Added ${name}`);
+        };
+        window.saveEcSelection = async (addFirst) => {
+            if (addFirst) await window.addEcMemberToRoom();
+            const typed = (document.getElementById('ec-custom-input').value || '').trim();
+            const chosen = (typed || ecDraftName || DEFAULT_EC_MEMBERS[0]).trim();
+            ecName = chosen;
+            safeSetStorage(EC_NAME_KEY, chosen);
+            const members = Array.from(new Set([...(roomState.meta?.ecMembers || []), chosen]));
+            const cb = pendingEcCallback;
+            closeEcPickerModal();
+            await deltaUpdate({ 'meta/ecMembers': members }, `EC active: ${chosen}`);
+            showToast(`EC: ${chosen}`);
+            if (cb) cb();
+        };
+
+        window.openSettingsModal = () => {
+            document.getElementById('settings-room-code').value = roomCode;
+            syncHashRoom(roomCode);
+            document.getElementById('settings-telegram-handle').value = `@${normalizeTelegramHandle(telegramHandle)}`;
+            document.getElementById('fb-apiKey').value = fbConfig.apiKey || '';
+            document.getElementById('fb-authDomain').value = fbConfig.authDomain || '';
+            document.getElementById('fb-databaseURL').value = fbConfig.databaseURL || '';
+            document.getElementById('fb-projectId').value = fbConfig.projectId || '';
+            document.getElementById('fb-storageBucket').value = fbConfig.storageBucket || '';
+            document.getElementById('fb-messagingSenderId').value = fbConfig.messagingSenderId || '';
+            document.getElementById('fb-appId').value = fbConfig.appId || '';
+            updateSyncPill();
+            document.getElementById('settings-modal').classList.remove('hidden');
+            refreshIcons();
+        };
+        window.closeSettingsModal = () => document.getElementById('settings-modal').classList.add('hidden');
+
+        window.switchRoomFromInput = async () => {
+            const next = (document.getElementById('settings-room-code').value || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+            if (!next) { showToast('Enter a valid room code'); return; }
+            roomCode = next;
+            safeSetStorage(ROOM_KEY, roomCode);
+            syncHashRoom(roomCode);
+            roomState = loadLocalRoom(roomCode);
+            roomState.meta.roomCode = roomCode;
+            saveLocalRoom();
+            render();
+            if (fbConfig.apiKey && fbConfig.databaseURL) {
+                await connectFirebase(roomCode, true);
+            }
+            showToast(`Switched to ${roomCode}`);
+        };
+
+        window.generateNewRoom = async () => {
+            roomCode = generateSecureRoomCode();
+            roomState = createBlankRoom(roomCode);
+            syncHashRoom(roomCode);
+            saveLocalRoom();
+            document.getElementById('settings-room-code').value = roomCode;
+            render();
+            if (fbConfig.apiKey && fbConfig.databaseURL) {
+                await connectFirebase(roomCode, true);
+                if (fbDb && fbSdk) {
+                    suppressRemote = true;
+                    await fbSdk.set(fbSdk.ref(fbDb, `ecRooms/${roomCode}`), roomState).catch(() => {});
+                    suppressRemote = false;
+                }
+            }
+            showToast(`New Room: ${roomCode}`);
+        };
+
+        window.copyInviteLink = () => {
+            syncHashRoom(roomCode);
+            const ta = document.createElement('textarea');
+            ta.value = window.location.href;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); showToast('Invite link copied'); } catch { showToast('Copy failed'); }
+            document.body.removeChild(ta);
+        };
+
+        window.saveSettingsAndConnect = async () => {
+            telegramHandle = normalizeTelegramHandle(document.getElementById('settings-telegram-handle').value);
+            safeSetStorage(TG_HANDLE_KEY, telegramHandle);
+            renderTelegramFooter();
+
+            fbConfig = {
+                apiKey: document.getElementById('fb-apiKey').value.trim(),
+                authDomain: document.getElementById('fb-authDomain').value.trim(),
+                databaseURL: document.getElementById('fb-databaseURL').value.trim(),
+                projectId: document.getElementById('fb-projectId').value.trim(),
+                storageBucket: document.getElementById('fb-storageBucket').value.trim(),
+                messagingSenderId: document.getElementById('fb-messagingSenderId').value.trim(),
+                appId: document.getElementById('fb-appId').value.trim()
+            };
+            safeSetStorage(FB_CFG_KEY, JSON.stringify(fbConfig));
+            closeSettingsModal();
+            if (fbConfig.apiKey && fbConfig.databaseURL) {
+                await connectFirebase(roomCode, false);
+            } else {
+                showToast('Settings saved');
+            }
+        };
+
+        window.disconnectToLocal = async () => {
+            await disconnectFirebase();
+            syncMode = 'local';
+            updateSyncPill();
+            showToast('Switched to Local mode');
+        };
+
+        window.openAddStudentModal = () => {
+            document.getElementById('add-student-name').value = '';
+            const nextRoll = getStudents().reduce((m, s) => Math.max(m, s.roll || 0), 0) + 1;
+            document.getElementById('add-student-roll').value = nextRoll;
+            document.getElementById('add-student-modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('add-student-name').focus(), 30);
+            refreshIcons();
+        };
+        window.closeAddStudentModal = () => document.getElementById('add-student-modal').classList.add('hidden');
+
+        window.saveStudent = () => requireEc(() => {
+            const name = (document.getElementById('add-student-name').value || '').trim();
+            if (!name) { showToast('Enter student name'); return; }
+            const roll = Math.max(1, parseInt(document.getElementById('add-student-roll').value, 10) || (getStudents().length + 1));
+            const id = 'stu_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+            closeAddStudentModal();
+            deltaUpdate({ [`students/${id}`]: { id, roll, name } }, `Added #${roll} ${name}`);
+        });
+
+        window.openBulkModal = () => {
+            const item = getActiveItem();
+            document.getElementById('bulk-ctx-room').textContent = roomCode || '-';
+            document.getElementById('bulk-ctx-item').textContent = item ? item.name : 'Item 1';
+            document.getElementById('bulk-textarea').value = '';
+            document.getElementById('bulk-auto-roll').checked = true;
+            document.getElementById('bulk-replace').checked = false;
+            document.getElementById('bulk-modal').classList.remove('hidden');
+            refreshIcons();
+        };
+        window.closeBulkModal = () => document.getElementById('bulk-modal').classList.add('hidden');
+
+        function parseSimpleBulk(rawText, autoRoll, replace) {
+            const existing = replace ? [] : getStudents();
+            const existingNames = new Set(existing.map(s => normalizeName(s.name)));
+            const existingRolls = new Set(existing.map(s => s.roll));
+            let nextRoll = existing.reduce((m, s) => Math.max(m, s.roll || 0), 0) + 1;
+            const parsed = [];
+            let skipped = 0;
+
+            String(rawText || '').split(/\r?\n/).forEach(lineRaw => {
+                const line = lineRaw.trim();
+                if (!line) return;
+
+                let roll = null;
+                let name = '';
+                const m = line.match(/^(\d+)\s*(?:,|\t|-|:)\s*(.+)$/);
+                if (m) {
+                    roll = Math.max(1, parseInt(m[1], 10));
+                    name = m[2].split(/[,\t]/)[0].trim();
+                } else {
+                    name = line.split(/[,\t]/)[0].trim();
+                }
+
+                if (!name) return;
+                const norm = normalizeName(name);
+                if (existingNames.has(norm) || parsed.some(p => normalizeName(p.name) === norm)) {
+                    skipped++;
+                    return;
+                }
+                if (autoRoll || roll === null || existingRolls.has(roll) || parsed.some(p => p.roll === roll)) {
+                    if (roll === null || existingRolls.has(roll) || parsed.some(p => p.roll === roll)) {
+                        while (existingRolls.has(nextRoll) || parsed.some(p => p.roll === nextRoll)) nextRoll++;
+                        roll = nextRoll++;
+                    }
+                }
+                parsed.push({ roll, name });
+            });
+
+            return { parsed, skipped };
+        }
+
+        async function runBulkImport(rawText, autoRoll, replace) {
+            const { parsed, skipped } = parseSimpleBulk(rawText, autoRoll, replace);
+            if (!parsed.length) { showToast('No new valid names found'); return; }
+
+            saveUndoSnapshot();
+            const patch = {};
+            if (replace) {
+                patch.students = {};
+                patch.entries = {};
+            }
+            parsed.forEach((p, i) => {
+                const id = `stu_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`;
+                patch[`students/${id}`] = { id, roll: p.roll, name: p.name };
+            });
+
+            closeBulkModal();
+            const msg = replace
+                ? `Replaced roster (${parsed.length} students)`
+                : `Bulk imported ${parsed.length} students${skipped ? ` (${skipped} duplicates skipped)` : ''}`;
+            await deltaUpdate(patch, msg);
+            showToast(msg);
+        }
+
+        window.applyBulkImport = () => requireEc(() => {
+            const rawText = document.getElementById('bulk-textarea').value;
+            if (!rawText.trim()) { showToast('Paste student names'); return; }
+            const autoRoll = document.getElementById('bulk-auto-roll').checked;
+            const replace = document.getElementById('bulk-replace').checked;
+            const { parsed } = parseSimpleBulk(rawText, autoRoll, replace);
+            if (!parsed.length) { showToast('No new valid names found'); return; }
+
+            if (replace) {
+                openConfirmModal(
+                    'Replace Roster?',
+                    `Replace existing roster in Room ${roomCode} with ${parsed.length} students? You can Undo afterward.`,
+                    () => runBulkImport(rawText, autoRoll, true)
+                );
+            } else {
+                runBulkImport(rawText, autoRoll, false);
+            }
+        });
+
+        window.undoLastImport = () => requireEc(() => {
+            const snap = getUndoSnapshot();
+            if (!snap) { showToast('No import snapshot found'); return; }
+            openConfirmModal(
+                'Undo Last Import?',
+                `Restore roster snapshot saved at ${snap.savedAt}?`,
+                async () => {
+                    clearUndoSnapshot();
+                    await deltaUpdate({
+                        students: snap.students || {},
+                        entries: snap.entries || {}
+                    }, `Undid last bulk import (${snap.savedAt})`);
+                    showToast('Restored previous roster');
+                }
+            );
+        });
+
+        window.loadSampleRoster = () => requireEc(() => {
+            const sample = [
+                { roll: 1, name: 'Aung Min' },
+                { roll: 2, name: 'Thandar Aye' },
+                { roll: 3, name: 'Kyaw Zin' },
+                { roll: 4, name: 'Su Myat' }
+            ];
+            const patch = {};
+            sample.forEach((st, i) => {
+                const id = `stu_sample_${i + 1}`;
+                patch[`students/${id}`] = { id, roll: st.roll, name: st.name };
+            });
+            deltaUpdate(patch, 'Loaded 4 sample students');
+        });
+
+        function openConfirmModal(title, desc, onConfirm) {
+            pendingConfirmAction = onConfirm;
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-desc').textContent = desc;
+            document.getElementById('confirm-action-btn').onclick = async () => {
+                const fn = pendingConfirmAction;
+                closeConfirmModal();
+                if (fn) await fn();
+            };
+            document.getElementById('confirm-modal').classList.remove('hidden');
+            refreshIcons();
+        }
+        window.closeConfirmModal = () => {
+            pendingConfirmAction = null;
+            document.getElementById('confirm-modal').classList.add('hidden');
+        };
+
+        window.confirmDeleteStudent = (sid) => requireEc(() => {
+            const st = roomState.students?.[sid];
+            if (!st) return;
+            openConfirmModal('Delete Student?', `Remove #${st.roll} ${st.name}?`, async () => {
+                const patch = { [`students/${sid}`]: null };
+                Object.keys(roomState.items || {}).forEach(iid => { patch[`entries/${iid}/${sid}`] = null; });
+                await deltaUpdate(patch, `Deleted #${st.roll} ${st.name}`);
+                showToast(`Deleted ${st.name}`);
+            });
+        });
+
+        window.togglePaid = (sid) => requireEc(() => {
+            const item = getActiveItem(), st = roomState.students?.[sid];
+            if (!item || !st) return;
+            const e = getEntry(item.id, sid);
+            const nextPaid = !e.paid;
+            const nextEntry = nextPaid
+                ? {
+                    paid: true,
+                    method: e.method || 'Cash',
+                    paidAmount: sanitizePrice(item.price),
+                    paidBy: ecName,
+                    updatedAt: nowLabel()
+                }
+                : {
+                    paid: false,
+                    method: '',
+                    paidAmount: 0,
+                    paidBy: '',
+                    updatedAt: nowLabel()
+                };
+            deltaUpdate({ [`entries/${item.id}/${sid}`]: nextEntry }, `#${st.roll} ${st.name}: ${nextPaid ? `Paid (${nextEntry.method})` : 'Unpaid'}`);
+        });
+
+        window.toggleMethod = (sid) => requireEc(() => {
+            const item = getActiveItem(), st = roomState.students?.[sid];
+            if (!item || !st) return;
+            const e = getEntry(item.id, sid);
+            if (!e.paid) return;
+            const nextMethod = normalizeMethod(e.method) === 'KPay' ? 'Cash' : 'KPay';
+            deltaUpdate({
+                [`entries/${item.id}/${sid}`]: {
+                    paid: true,
+                    method: nextMethod,
+                    paidAmount: e.paidAmount,
+                    paidBy: e.paidBy || ecName,
+                    updatedAt: nowLabel()
+                }
+            }, `#${st.roll} ${st.name}: ${nextMethod}`);
+        });
+
+        window.markReconciled = () => requireEc(() => {
+            const item = getActiveItem();
+            if (!item) return;
+            const time = nowLabel();
+            deltaUpdate({
+                [`reconciled/${item.id}`]: { at: time, by: ecName }
+            }, `Verified / Checked ${item.name}`);
+            showToast(`Marked checked by ${ecName}`);
+        });
+
+        window.clearLogs = () => requireEc(() => deltaUpdate({ activity: [] }));
+        window.exportHandoverCSV = () => {
+            const students = getStudents();
+            const header = 'Item,PriceMMK,PaidCount,UnpaidCount,KPayMMK,CashMMK,CollectedMMK,RemainingMMK,LastChecked';
+            const rows = getItems().map(it => {
+                const fin = computeItemFinance(it, students);
+                const rec = roomState.reconciled?.[it.id];
+                const recStr = rec ? `${rec.at} by ${rec.by}` : '';
+                return [
+                    `"${it.name.replace(/"/g, '""')}"`,
+                    fin.price,
+                    fin.paidCount,
+                    fin.unpaidCount,
+                    fin.kpayAmount,
+                    fin.cashAmount,
+                    fin.collectedTotal,
+                    fin.remainingTotal,
+                    `"${recStr}"`
+                ].join(',');
+            });
+            downloadFile(`ClassDesk_Handover_${roomCode}.csv`, '\uFEFF' + [header, ...rows].join('\n'), 'text/csv;charset=utf-8;');
+        };
+
+        window.exportActivityCSV = () => {
+            const header = 'Time,EC,Item,Action';
+            const rows = (roomState.activity || []).map(l => [
+                `"${l.time || ''}"`,
+                `"${(l.ec || '').replace(/"/g, '""')}"`,
+                `"${(l.item || '').replace(/"/g, '""')}"`,
+                `"${(l.text || '').replace(/"/g, '""')}"`
+            ].join(','));
+            downloadFile(`ClassDesk_Activity_${roomCode}.csv`, '\uFEFF' + [header, ...rows].join('\n'), 'text/csv;charset=utf-8;');
+        };
+
+        window.exportJSON = () => {
+            downloadFile(`ClassDesk_Backup_${roomCode}.json`, JSON.stringify(roomState, null, 2), 'application/json');
+        };
+
+        function downloadFile(filename, content, mime) {
+            const blob = new Blob([content], { type: mime });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function renderItemBar(item, fin) {
+            const items = getItems();
+            document.getElementById('item-tabs').innerHTML = items.map(it => {
+                const active = item && it.id === item.id;
+                return `<button type="button" onclick="selectItem('${it.id}')" class="shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition ${active ? 'btn-accent border-transparent' : 'surface-elevated text-[var(--text-secondary)]'}">${escapeHtml(it.name)}</button>`;
+            }).join('');
+            document.getElementById('active-item-name').textContent = item ? item.name : 'Item 1';
+            document.getElementById('active-item-price').textContent = formatMmk(fin.price);
+            document.getElementById('delete-item-trigger').classList.toggle('hidden', items.length <= 1);
+        }
+
+        function renderRoster(item, students, fin) {
+            document.getElementById('kpi-target').textContent = formatMmk(fin.targetTotal);
+            document.getElementById('kpi-students-sub').textContent = `${fin.totalStudents} students`;
+            document.getElementById('kpi-paid').textContent = fin.paidCount;
+            document.getElementById('kpi-paid-pct').textContent = fin.totalStudents ? `${Math.round((fin.paidCount / fin.totalStudents) * 100)}%` : '0%';
+            document.getElementById('kpi-unpaid').textContent = fin.unpaidCount;
+            document.getElementById('kpi-rem-sub').textContent = `${fin.remainingTotal.toLocaleString('en-US')} left`;
+            document.getElementById('kpi-collected').textContent = formatMmk(fin.collectedTotal);
+            document.getElementById('kpi-methods-sub').textContent = `Cash ${fin.cashCount} • KPay ${fin.kpayCount}`;
+
+            document.getElementById('undo-import-btn').classList.toggle('hidden', !getUndoSnapshot());
+
+            const listEl = document.getElementById('student-list');
+            const blankEl = document.getElementById('blank-roster-state');
+            const emptyEl = document.getElementById('filter-empty-state');
+
+            if (!students.length) {
+                listEl.innerHTML = '';
+                blankEl.classList.remove('hidden');
+                emptyEl.classList.add('hidden');
+                return;
+            }
+            blankEl.classList.add('hidden');
+
+            const q = document.getElementById('search-input').value.trim().toLowerCase();
+            const filtered = students.filter(st => {
+                const e = item ? getEntry(item.id, st.id) : { paid: false, method: '' };
+                const matchQ = !q || String(st.roll).includes(q) || st.name.toLowerCase().includes(q);
+                if (!matchQ) return false;
+                if (activeFilter === 'paid') return e.paid;
+                if (activeFilter === 'unpaid') return !e.paid;
+                if (activeFilter === 'cash') return e.paid && normalizeMethod(e.method) === 'Cash';
+                if (activeFilter === 'kpay') return e.paid && normalizeMethod(e.method) === 'KPay';
+                return true;
+            });
+            emptyEl.classList.toggle('hidden', filtered.length > 0);
+
+            listEl.innerHTML = filtered.map(st => {
+                const e = item ? getEntry(item.id, st.id) : { paid: false, method: '', paidBy: '', updatedAt: '' };
+                const method = e.paid ? normalizeMethod(e.method) : '';
+                const methodCls = method === 'KPay'
+                    ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/40'
+                    : 'surface-card text-[var(--text-secondary)]';
+                const meta = e.paid
+                    ? [formatMmk(e.paidAmount), e.paidBy ? `by ${e.paidBy}` : '', e.updatedAt].filter(Boolean).join(' • ')
+                    : (e.updatedAt ? `Unpaid • ${e.updatedAt}` : '');
+                return `
+                    <div class="surface-elevated rounded-2xl p-2.5 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-7 h-7 rounded-lg surface-card flex items-center justify-center text-xs font-bold font-mono shrink-0">${st.roll}</span>
+                            <div class="min-w-0">
+                                <p class="text-xs font-semibold truncate">${escapeHtml(st.name)}</p>
+                                ${meta ? `<p class="text-[10px] text-[var(--text-muted)] truncate">${escapeHtml(meta)}</p>` : ''}
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            ${e.paid ? `<button type="button" onclick="toggleMethod('${st.id}')" class="px-2 py-1 rounded-lg text-[10px] font-semibold border ${methodCls}">${method}</button>` : ''}
+                            <button type="button" onclick="togglePaid('${st.id}')" class="px-2.5 py-1 rounded-lg text-[10px] font-semibold border ${e.paid ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40' : 'bg-rose-500/10 text-rose-300 border-rose-500/25'}">${e.paid ? 'Paid' : 'Unpaid'}</button>
+                            <button type="button" onclick="confirmDeleteStudent('${st.id}')" aria-label="Delete" class="p-1.5 rounded-lg bg-rose-500/10 text-rose-300 border border-rose-500/25">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderFinance(item, students, fin) {
+            document.getElementById('fin-item-subtitle').textContent = `${item ? item.name : 'Item 1'} • ${formatMmk(fin.price)} / student`;
+            document.getElementById('fin-counts').textContent = `${fin.paidCount} / ${fin.unpaidCount}`;
+            document.getElementById('fin-collected').textContent = formatMmk(fin.collectedTotal);
+            document.getElementById('fin-remaining').textContent = formatMmk(fin.remainingTotal);
+            document.getElementById('fin-kpay-count').textContent = `${fin.kpayCount} students`;
+            document.getElementById('fin-kpay-amount').textContent = formatMmk(fin.kpayAmount);
+            document.getElementById('fin-cash-count').textContent = `${fin.cashCount} students`;
+            document.getElementById('fin-cash-amount').textContent = formatMmk(fin.cashAmount);
+
+            const denom = Math.max(fin.kpayAmount + fin.cashAmount + fin.remainingTotal, 1);
+            document.getElementById('fin-bar-kpay').style.width = `${Math.min(100, (fin.kpayAmount / denom) * 100)}%`;
+            document.getElementById('fin-bar-cash').style.width = `${Math.min(100, (fin.cashAmount / denom) * 100)}%`;
+            document.getElementById('fin-bar-rem').style.width = `${Math.min(100, (fin.remainingTotal / denom) * 100)}%`;
+
+            const rec = item ? roomState.reconciled?.[item.id] : null;
+            document.getElementById('fin-reconciled-label').textContent = rec
+                ? `Checked at ${rec.at} by ${rec.by}`
+                : 'Not verified yet';
+
+            const collectorEl = document.getElementById('fin-collector-list');
+            if (!fin.collectors.length) {
+                collectorEl.innerHTML = `<p class="text-xs text-[var(--text-muted)] text-center py-3">No payments recorded yet.</p>`;
+            } else {
+                collectorEl.innerHTML = fin.collectors.map(c => `
+                    <div class="surface-elevated rounded-2xl p-2.5 flex items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0">
+                            <p class="font-bold truncate">${escapeHtml(c.name)}</p>
+                            <p class="text-[10px] text-[var(--text-muted)]">${c.count} collected</p>
+                        </div>
+                        <div class="text-right font-mono text-[11px] shrink-0">
+                            <p class="text-indigo-400">KPay: ${c.kpay.toLocaleString('en-US')}</p>
+                            <p class="text-amber-400">Cash: ${c.cash.toLocaleString('en-US')}</p>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            document.getElementById('finance-items-table').innerHTML = getItems().map(it => {
+                const bf = computeItemFinance(it, students);
+                const active = item && it.id === item.id;
+                return `
+                    <div role="button" tabindex="0" onclick="selectItemFromFinance('${it.id}', false)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectItemFromFinance('${it.id}', false);}" class="surface-elevated rounded-2xl p-3 cursor-pointer transition space-y-1.5 ${active ? 'ring-1 ring-indigo-500' : 'hover:opacity-90'}">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <span class="text-xs font-bold truncate">${escapeHtml(it.name)}</span>
+                                ${active ? '<span class="px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase bg-indigo-500/20 text-indigo-300 shrink-0">Active</span>' : ''}
+                            </div>
+                            <button type="button" onclick="event.stopPropagation(); selectItemFromFinance('${it.id}', true);" class="px-2 py-0.5 rounded-lg surface-card text-[10px] font-semibold text-indigo-400 hover:opacity-85 shrink-0">Open Roster</button>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 text-[10px] font-mono">
+                            <span class="text-emerald-400">Col: ${bf.collectedTotal.toLocaleString('en-US')}</span>
+                            <span class="text-rose-400">Rem: ${bf.remainingTotal.toLocaleString('en-US')}</span>
+                            <span class="text-[var(--text-muted)]">${bf.paidCount}/${bf.unpaidCount} • ${formatMmk(bf.price)}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderLogs() {
+            const logs = roomState.activity || [];
+            const el = document.getElementById('activity-log-list');
+            const empty = document.getElementById('logs-empty');
+            if (!logs.length) { el.innerHTML = ''; empty.classList.remove('hidden'); return; }
+            empty.classList.add('hidden');
+            el.innerHTML = logs.slice(0, LOG_CAP).map(l => `
+                <div class="surface-elevated rounded-2xl p-3">
+                    <div class="flex items-center justify-between text-[10px] mb-0.5">
+                        <span class="font-bold text-indigo-400">${escapeHtml(l.ec)}</span>
+                        <span class="text-[var(--text-muted)]">${escapeHtml(l.item || '')} • ${escapeHtml(l.time)}</span>
+                    </div>
+                    <p class="text-xs">${escapeHtml(l.text)}</p>
+                </div>
+            `).join('');
+        }
+
+        function render() {
+            document.getElementById('header-room-code').textContent = roomCode || '-';
+            document.getElementById('mobile-room-code').textContent = roomCode || '-';
+            document.getElementById('header-ec-name').textContent = ecName || 'Select EC';
+            renderTelegramFooter();
+
+            const item = getActiveItem();
+            const students = getStudents();
+            const fin = computeItemFinance(item, students);
+
+            renderItemBar(item, fin);
+            if (activeTab === 'roster') renderRoster(item, students, fin);
+            else if (activeTab === 'finance') renderFinance(item, students, fin);
+            else renderLogs();
+
+            updateSyncPill();
+            refreshIcons();
+        }
+
+        (async function init() {
+            applyTheme(safeGetStorage(THEME_KEY) || 'dark');
+            renderTelegramFooter();
+            const urlRoom = getRoomFromHash();
+            const savedRoom = safeGetStorage(ROOM_KEY);
+            roomCode = urlRoom || savedRoom || generateSecureRoomCode();
+            safeSetStorage(ROOM_KEY, roomCode);
+            if (!urlRoom) syncHashRoom(roomCode);
+
+            roomState = loadLocalRoom(roomCode);
+            roomState.meta.roomCode = roomCode;
+            saveLocalRoom();
+
+            window.setFilter('all');
+            render();
+
+            document.getElementById('search-input').addEventListener('input', (e) => {
+                document.getElementById('clear-search-btn').classList.toggle('hidden', !e.target.value.length);
+                renderRoster(getActiveItem(), getStudents(), computeItemFinance(getActiveItem(), getStudents()));
+                refreshIcons();
+            });
+
+            if (fbConfig.apiKey && fbConfig.databaseURL) {
+                await connectFirebase(roomCode, true);
+            }
+        })();
+    </script>
+</body>
+</html>
