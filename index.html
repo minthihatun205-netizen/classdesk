@@ -99,6 +99,79 @@
 
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .cf-card {
+            padding: 14px;
+            border: 1px solid var(--border-hairline);
+            border-radius: 18px;
+            background: var(--bg-elevated);
+        }
+        .cf-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .cf-title {
+            margin: 0;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-muted);
+        }
+        .cf-status {
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 600;
+            background: var(--bg-card);
+            border: 1px solid var(--border-hairline);
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+        .cf-form {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+        }
+        .cf-field {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+        .cf-field input,
+        .cf-poll-row input {
+            height: 36px;
+            padding: 0 11px;
+            border: 1px solid var(--border-hairline);
+            border-radius: 10px;
+            font-size: 12px;
+            background: var(--bg-card);
+            color: var(--text-primary);
+            outline: none;
+        }
+        .cf-field input:focus,
+        .cf-poll-row input:focus {
+            border-color: var(--accent);
+        }
+        .cf-poll-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+        .cf-poll-row input {
+            width: 76px;
+            text-align: right;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        }
     </style>
 </head>
 <body>
@@ -122,35 +195,21 @@
                             <path d="M16.1 16.5L17.1 17.5L19.1 15.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
                         </svg>
                     </div>
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-1.5">
-                            <h1 class="text-sm font-bold tracking-tight truncate">ClassDesk</h1>
-                            <button type="button" onclick="syncNow()" title="Sync now"
-                                class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full surface-elevated text-[var(--text-secondary)] hover:opacity-85 transition">
-                                <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-                                <span id="sync-label">Local</span>
-                            </button>
-                        </div>
-                        <p class="text-[10px] text-[var(--text-muted)] leading-tight truncate">Fees &amp; Roster Tracker</p>
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <h1 class="text-sm font-bold tracking-tight truncate">ClassDesk</h1>
+                        <button type="button" onclick="syncNow()" title="Refresh sync"
+                            class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full surface-elevated text-[var(--text-secondary)] hover:opacity-85 transition shrink-0">
+                            <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                            <span id="sync-label">Local</span>
+                        </button>
                     </div>
                 </div>
 
                 <div class="flex items-center gap-1.5 shrink-0">
                     <button type="button" onclick="copyInviteLink()" title="Copy Room Invite Link"
-                        class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-mono font-semibold surface-elevated hover:opacity-85 transition">
+                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-mono font-semibold surface-elevated hover:opacity-85 transition">
                         <i data-lucide="link" class="w-3 h-3 text-indigo-400"></i>
                         <span id="header-room-code">-</span>
-                    </button>
-
-                    <button type="button" onclick="openEcPickerModal(false)"
-                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold surface-elevated hover:opacity-85 transition max-w-[112px]">
-                        <i data-lucide="user-check" class="w-3.5 h-3.5 text-indigo-400 shrink-0"></i>
-                        <span id="header-ec-name" class="truncate">Select EC</span>
-                    </button>
-
-                    <button type="button" onclick="toggleTheme()" id="theme-toggle-btn" aria-label="Toggle Light/Dark Mode"
-                        class="p-2 rounded-xl surface-elevated hover:opacity-85 transition">
-                        <i id="theme-icon" data-lucide="sun" class="w-4 h-4"></i>
                     </button>
 
                     <button type="button" onclick="openSettingsModal()" aria-label="Settings"
@@ -158,13 +217,6 @@
                         <i data-lucide="settings" class="w-4 h-4"></i>
                     </button>
                 </div>
-            </div>
-
-            <div class="sm:hidden flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl surface-elevated text-[11px]">
-                <span class="font-mono font-semibold truncate">Room: <span id="mobile-room-code">-</span></span>
-                <button type="button" onclick="copyInviteLink()" class="px-2.5 py-0.5 rounded-lg font-semibold btn-accent text-[10px]">
-                    Copy Invite
-                </button>
             </div>
 
             <div class="grid grid-cols-3 gap-1 p-1 rounded-2xl surface-elevated">
@@ -219,10 +271,10 @@
 
                     <div id="add-item-bar" class="hidden surface-elevated rounded-2xl p-2.5 space-y-2">
                         <div class="flex items-center gap-2">
-                            <input type="text" id="add-item-name" maxlength="36" placeholder="Item name..."
+                            <input type="text" id="add-item-name" maxlength="36" placeholder="Item name"
                                 onkeydown="if(event.key==='Enter'){event.preventDefault();submitAddItem();}"
                                 class="flex-1 min-w-0 surface-card rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
-                            <input type="number" id="add-item-price" min="0" step="100" value="0" placeholder="Price (MMK)"
+                            <input type="number" id="add-item-price" min="0" step="100" value="0" placeholder="Price"
                                 onkeydown="if(event.key==='Enter'){event.preventDefault();submitAddItem();}"
                                 class="w-28 surface-card rounded-xl px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
                         </div>
@@ -234,10 +286,10 @@
 
                     <div id="edit-item-bar" class="hidden surface-elevated rounded-2xl p-2.5 space-y-2">
                         <div class="flex items-center gap-2">
-                            <input type="text" id="edit-item-name" maxlength="36" placeholder="Item name..."
+                            <input type="text" id="edit-item-name" maxlength="36" placeholder="Item name"
                                 onkeydown="if(event.key==='Enter'){event.preventDefault();submitEditItem();}"
                                 class="flex-1 min-w-0 surface-card rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
-                            <input type="number" id="edit-item-price" min="0" step="100" placeholder="Price (MMK)"
+                            <input type="number" id="edit-item-price" min="0" step="100" placeholder="Price"
                                 onkeydown="if(event.key==='Enter'){event.preventDefault();submitEditItem();}"
                                 class="w-28 surface-card rounded-xl px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
                         </div>
@@ -455,16 +507,15 @@
                 </div>
                 <button type="button" onclick="closeEcPickerModal()" class="p-1 rounded-lg surface-elevated"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
-            <div id="ec-picker-chips" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto no-scrollbar"></div>
-            <div class="flex gap-2">
-                <input type="text" id="ec-custom-input" maxlength="40" placeholder="Add or type EC name..."
-                    onkeydown="if(event.key==='Enter'){event.preventDefault();saveEcSelection(true);}"
-                    class="flex-1 min-w-0 surface-elevated rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
-                <button type="button" onclick="addEcMemberToRoom()" class="px-3 py-2 rounded-xl surface-elevated text-xs font-semibold">Add</button>
+            <div id="ec-picker-chips" class="hidden"></div>
+            <div class="space-y-1.5">
+                <input type="text" id="ec-custom-input" maxlength="40" placeholder="Your EC name (e.g. Aye Chan)"
+                    onkeydown="if(event.key==='Enter'){event.preventDefault();saveEcSelection(false);}"
+                    class="w-full surface-elevated rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
             </div>
             <div class="flex gap-2">
                 <button type="button" onclick="closeEcPickerModal()" class="flex-1 py-2.5 rounded-xl surface-elevated text-xs font-semibold">Cancel</button>
-                <button type="button" onclick="saveEcSelection(false)" class="flex-1 py-2.5 rounded-xl btn-accent text-xs font-semibold">Confirm</button>
+                <button type="button" onclick="saveEcSelection(false)" class="flex-1 py-2.5 rounded-xl btn-accent text-xs font-semibold">Save</button>
             </div>
         </div>
     </div>
@@ -479,10 +530,26 @@
                 <button type="button" onclick="closeSettingsModal()" class="p-1 rounded-lg surface-elevated"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
 
+            <div class="surface-elevated rounded-2xl p-3 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Name &amp; Theme</span>
+                    <button type="button" onclick="toggleTheme()" class="px-2.5 py-1 rounded-lg surface-card text-[11px] font-semibold inline-flex items-center gap-1.5">
+                        <i id="theme-icon" data-lucide="sun" class="w-3.5 h-3.5"></i>
+                        <span id="theme-label">Light</span>
+                    </button>
+                </div>
+                <div class="space-y-1">
+                    <input type="text" id="settings-ec-name-input" maxlength="40" placeholder="EC Name"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();saveSettingsAndConnect();}"
+                        class="w-full surface-card rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                    <p class="text-[10px] text-[var(--text-muted)]">EC Name (shown in Activity &amp; Finance)</p>
+                </div>
+            </div>
+
             <div class="surface-elevated rounded-2xl p-3 space-y-2">
                 <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Room</span>
                 <div class="flex items-center gap-2">
-                    <input type="text" id="settings-room-code" placeholder="Enter room code"
+                    <input type="text" id="settings-room-code" placeholder="Room code"
                         onkeydown="if(event.key==='Enter'){event.preventDefault();switchRoomFromInput();}"
                         class="flex-1 min-w-0 surface-card rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase">
                     <button type="button" onclick="switchRoomFromInput()" class="px-3 py-2 rounded-xl surface-card text-xs font-semibold shrink-0">Switch</button>
@@ -490,28 +557,37 @@
                 </div>
             </div>
 
-            <div class="surface-elevated rounded-2xl p-3 space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                        <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Cloudflare D1 Sync</span>
-                        <span id="d1-config-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full surface-card text-[var(--text-muted)]">Local Only</span>
+            <section class="cf-card" id="d1-sync-box" aria-label="Cloudflare Sync">
+                <div class="cf-head">
+                    <h4 class="cf-title">Cloudflare Sync</h4>
+                    <span class="cf-status" id="d1-config-badge">Local Only</span>
+                </div>
+
+                <div class="cf-form">
+                    <label class="cf-field">
+                        <span>Worker URL</span>
+                        <input type="url" id="d1-worker-url" placeholder="https://classdesk-sync.xxx.workers.dev" autocomplete="off">
+                    </label>
+
+                    <label class="cf-field">
+                        <span>Token</span>
+                        <input type="password" id="d1-sync-token" placeholder="SYNC_TOKEN" autocomplete="off">
+                    </label>
+
+                    <div class="cf-poll-row">
+                        <span>Poll (sec)</span>
+                        <input type="number" id="d1-poll-sec" min="3" max="120" value="8">
                     </div>
-                    <button type="button" onclick="syncNow()" class="px-2.5 py-1 rounded-lg surface-card text-[11px] font-semibold text-indigo-400">Sync Now</button>
+
+                    <button type="button" onclick="disableD1Sync()" class="w-full py-2 rounded-xl surface-card text-xs font-semibold text-amber-400">
+                        Use Local Only
+                    </button>
                 </div>
-                <input type="url" id="d1-worker-url" placeholder="https://classdesk-sync.<sub}.workers.dev" class="w-full surface-card rounded-xl px-3 py-2 text-xs font-mono">
-                <input type="password" id="d1-sync-token" placeholder="X-Sync-Token (EC team token)" class="w-full surface-card rounded-xl px-3 py-2 text-xs font-mono">
-                <div class="flex items-center justify-between gap-2 text-xs">
-                    <span class="text-[11px] text-[var(--text-muted)]">Poll interval (sec)</span>
-                    <input type="number" id="d1-poll-sec" min="3" max="120" value="8" class="w-20 surface-card rounded-xl px-2.5 py-1.5 text-xs font-mono text-right">
-                </div>
-                <button type="button" onclick="disableD1Sync()" class="w-full py-2 rounded-xl surface-card text-xs font-semibold text-amber-400">
-                    Use Local Only
-                </button>
-            </div>
+            </section>
 
             <div class="flex gap-2">
                 <button type="button" onclick="closeSettingsModal()" class="flex-1 py-2.5 rounded-xl surface-elevated text-xs font-semibold">Close</button>
-                <button type="button" onclick="saveSettingsAndConnect()" class="flex-1 py-2.5 rounded-xl btn-accent text-xs font-semibold">Save &amp; Sync</button>
+                <button type="button" onclick="saveSettingsAndConnect()" class="flex-1 py-2.5 rounded-xl btn-accent text-xs font-semibold">Save</button>
             </div>
         </div>
     </div>
@@ -540,7 +616,7 @@
             <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0">
                     <h3 class="text-sm font-bold">Bulk Import</h3>
-                    <p class="text-[11px] text-[var(--text-muted)]">Paste names (newline, comma, or tab from Excel/Sheets)</p>
+                    <p class="text-[11px] text-[var(--text-muted)]">Paste names (newline, comma, or tab)</p>
                 </div>
                 <button type="button" onclick="closeBulkModal()" class="p-1 rounded-lg surface-elevated shrink-0"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
@@ -557,7 +633,7 @@
             <div class="flex items-center justify-between gap-2 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" id="bulk-auto-roll" checked class="rounded accent-indigo-500">
-                    <span class="font-semibold">Auto Roll (1, 2, 3...)</span>
+                    <span class="font-semibold">Auto Roll</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" id="bulk-replace" class="rounded accent-indigo-500">
@@ -598,10 +674,10 @@
         const ROOM_META_PREFIX = 'classdesk_meta_';
         const UNDO_IMPORT_PREFIX = 'classdesk_undo_import_';
         const LOG_CAP = 80;
-        const DEFAULT_EC_MEMBERS = ['EC 1', 'EC 2', 'EC 3', 'EC 4'];
+        const DEFAULT_EC_MEMBERS = [];
         const DEFAULT_TG_HANDLE = 'Tenebris_Vane';
 
-        let syncMode = 'local'; // 'local' | 'synced' | 'offline' | 'unauthorized'
+        let syncMode = 'local';
         let activeTab = 'roster';
         let activeFilter = 'all';
         let pendingConfirmAction = null;
@@ -611,7 +687,7 @@
         let roomUpdatedAt = 0;
 
         let ecName = safeGetStorage(EC_NAME_KEY).trim();
-        let ecDraftName = ecName || DEFAULT_EC_MEMBERS[0];
+        let ecDraftName = ecName || '';
         let telegramHandle = normalizeTelegramHandle(safeGetStorage(TG_HANDLE_KEY) || DEFAULT_TG_HANDLE);
         let d1Config = loadJson(D1_CFG_KEY, {
             workerUrl: '',
@@ -836,7 +912,9 @@
             document.documentElement.classList.toggle('dark', !isLight);
             safeSetStorage(THEME_KEY, isLight ? 'light' : 'dark');
             const icon = document.getElementById('theme-icon');
+            const lbl = document.getElementById('theme-label');
             if (icon) icon.setAttribute('data-lucide', isLight ? 'moon' : 'sun');
+            if (lbl) lbl.textContent = isLight ? 'Dark' : 'Light';
             refreshIcons();
         }
         window.toggleTheme = () => applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
@@ -846,15 +924,17 @@
             const label = document.getElementById('sync-label');
             const status = document.getElementById('settings-sync-status');
             const badge = document.getElementById('d1-config-badge');
+            const ecInput = document.getElementById('settings-ec-name-input');
+            if (ecInput && document.activeElement !== ecInput) ecInput.value = ecName || '';
 
             if (syncMode === 'synced') {
                 dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
                 label.textContent = 'Synced';
-                if (status) status.textContent = `D1 Synced • ${roomCode}`;
+                if (status) status.textContent = `Cloudflare Synced • ${roomCode}`;
             } else if (syncMode === 'unauthorized') {
                 dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
                 label.textContent = 'Auth Error';
-                if (status) status.textContent = 'Invalid X-Sync-Token (401)';
+                if (status) status.textContent = 'Invalid SYNC_TOKEN (401)';
             } else if (syncMode === 'offline') {
                 dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-400';
                 label.textContent = 'Offline';
@@ -862,15 +942,15 @@
             } else {
                 dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
                 label.textContent = 'Local';
-                if (status) status.textContent = 'Local (localStorage mode)';
+                if (status) status.textContent = 'Local';
             }
 
             if (badge) {
                 const configured = hasD1Config();
                 badge.textContent = configured ? 'Configured' : 'Local Only';
                 badge.className = configured
-                    ? 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300'
-                    : 'text-[10px] font-semibold px-2 py-0.5 rounded-full surface-card text-[var(--text-muted)]';
+                    ? 'cf-status text-emerald-300 border-emerald-500/40'
+                    : 'cf-status';
             }
         }
 
@@ -982,11 +1062,11 @@
 
         window.syncNow = async () => {
             if (!hasD1Config()) {
-                showToast('Configure Worker URL & Token in Settings');
+                showToast('Configure Cloudflare Sync in Settings');
                 return;
             }
             const pulled = await d1Pull(roomCode, true);
-            if (pulled) showToast('Synced with D1');
+            if (pulled) showToast('Synced with Cloudflare');
             else showToast(syncMode === 'unauthorized' ? 'Invalid token (401)' : 'Sync failed (offline)');
         };
 
@@ -1197,11 +1277,12 @@
         }
 
         window.openEcPickerModal = (isRequired) => {
-            ecDraftName = ecName || DEFAULT_EC_MEMBERS[0];
-            document.getElementById('ec-custom-input').value = '';
-            document.getElementById('ec-picker-subtitle').textContent = isRequired ? 'Select an EC member before updating records' : 'Choose an EC chip or add a new member';
-            renderEcChips();
+            ecDraftName = ecName || '';
+            const input = document.getElementById('ec-custom-input');
+            input.value = ecName || '';
+            document.getElementById('ec-picker-subtitle').textContent = isRequired ? 'Enter your EC name before updating records' : 'Type your EC name';
             document.getElementById('ec-picker-modal').classList.remove('hidden');
+            setTimeout(() => input.focus(), 30);
             refreshIcons();
         };
         window.closeEcPickerModal = () => { pendingEcCallback = null; document.getElementById('ec-picker-modal').classList.add('hidden'); };
@@ -1218,10 +1299,15 @@
             showToast(`Added ${name}`);
         };
         window.saveEcSelection = async (addFirst) => {
-            if (addFirst) await window.addEcMemberToRoom();
             const typed = (document.getElementById('ec-custom-input').value || '').trim();
-            const chosen = (typed || ecDraftName || DEFAULT_EC_MEMBERS[0]).trim();
+            if (!typed) {
+                showToast('Enter your EC name');
+                document.getElementById('ec-custom-input').focus();
+                return;
+            }
+            const chosen = typed;
             ecName = chosen;
+            ecDraftName = chosen;
             safeSetStorage(EC_NAME_KEY, chosen);
             const members = Array.from(new Set([...(roomState.meta?.ecMembers || []), chosen]));
             const cb = pendingEcCallback;
@@ -1232,6 +1318,7 @@
         };
 
         window.openSettingsModal = () => {
+            document.getElementById('settings-ec-name-input').value = ecName || '';
             document.getElementById('settings-room-code').value = roomCode;
             syncHashRoom(roomCode);
             document.getElementById('d1-worker-url').value = d1Config.workerUrl || '';
@@ -1283,12 +1370,25 @@
         };
 
         window.saveSettingsAndConnect = async () => {
+            const nextEcName = (document.getElementById('settings-ec-name-input').value || '').trim();
+            const ecChanged = nextEcName !== ecName;
+            ecName = nextEcName;
+            ecDraftName = nextEcName;
+            if (ecName) safeSetStorage(EC_NAME_KEY, ecName);
+            else safeRemoveStorage(EC_NAME_KEY);
+
             d1Config = {
                 workerUrl: normalizeWorkerUrl(document.getElementById('d1-worker-url').value),
                 token: (document.getElementById('d1-sync-token').value || '').trim(),
                 pollSec: Math.max(3, Math.min(120, parseInt(document.getElementById('d1-poll-sec').value, 10) || 8))
             };
             safeSetStorage(D1_CFG_KEY, JSON.stringify(d1Config));
+
+            if (ecChanged && ecName) {
+                const members = Array.from(new Set([...(roomState.meta?.ecMembers || []), ecName]));
+                await deltaUpdate({ 'meta/ecMembers': members }, `EC active: ${ecName}`);
+            }
+
             if (hasD1Config()) {
                 startPolling();
                 const ok = await d1Pull(roomCode, true);
@@ -1296,12 +1396,12 @@
                     roomUpdatedAt = Date.now();
                     await d1Push(roomCode, roomState, ecName || 'EC', roomUpdatedAt);
                 }
-                showToast(ok ? 'D1 sync enabled' : 'Saved — check Worker URL/network');
+                showToast(ok ? 'Cloudflare sync enabled' : 'Saved');
             } else {
                 stopPolling();
                 syncMode = 'local';
                 updateSyncPill();
-                showToast('Saved Local Only mode');
+                showToast('Saved');
             }
         };
 
@@ -1313,7 +1413,7 @@
             document.getElementById('d1-sync-token').value = '';
             syncMode = 'local';
             updateSyncPill();
-            showToast('Switched to Local Only');
+            showToast('Local Only');
         };
 
         window.openAddStudentModal = () => {
@@ -1624,8 +1724,6 @@
 
         function render() {
             document.getElementById('header-room-code').textContent = roomCode || '-';
-            document.getElementById('mobile-room-code').textContent = roomCode || '-';
-            document.getElementById('header-ec-name').textContent = ecName || 'Select EC';
             renderTelegramFooter();
             const item = getActiveItem(), students = getStudents(), fin = computeItemFinance(item, students);
             renderItemBar(item, fin);
