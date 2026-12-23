@@ -491,23 +491,38 @@
             </div>
 
             <div class="surface-elevated rounded-2xl p-3 space-y-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Footer Telegram Username</span>
-                <input type="text" id="settings-telegram-handle" placeholder="@Tenebris_Vane"
-                    class="w-full surface-card rounded-xl px-3 py-2 text-xs font-mono">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">EC Auth</span>
+                    <span id="auth-user-badge" class="text-[10px] font-mono text-amber-400">Signed out</span>
+                </div>
+                <input type="email" id="auth-email" placeholder="EC email" class="w-full surface-card rounded-xl px-3 py-2 text-xs">
+                <input type="password" id="auth-password" placeholder="Password" class="w-full surface-card rounded-xl px-3 py-2 text-xs">
+                <div class="flex gap-2">
+                    <button type="button" onclick="signInEc()" class="flex-1 py-2 rounded-xl btn-accent text-xs font-semibold">Sign In</button>
+                    <button type="button" onclick="signOutEc()" class="px-3 py-2 rounded-xl surface-card text-xs font-semibold text-rose-400">Sign Out</button>
+                </div>
             </div>
 
             <div class="surface-elevated rounded-2xl p-3 space-y-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Firebase Config (Realtime DB v10)</span>
-                <input type="text" id="fb-apiKey" placeholder="apiKey" class="w-full surface-card rounded-xl px-3 py-2 text-xs">
-                <input type="text" id="fb-authDomain" placeholder="authDomain" class="w-full surface-card rounded-xl px-3 py-2 text-xs">
-                <input type="text" id="fb-databaseURL" placeholder="databaseURL (https://...firebasedatabase.app)" class="w-full surface-card rounded-xl px-3 py-2 text-xs">
-                <div class="grid grid-cols-2 gap-2">
-                    <input type="text" id="fb-projectId" placeholder="projectId" class="surface-card rounded-xl px-3 py-2 text-xs">
-                    <input type="text" id="fb-storageBucket" placeholder="storageBucket" class="surface-card rounded-xl px-3 py-2 text-xs">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Firebase Config</span>
+                        <span id="fb-config-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full surface-card text-[var(--text-muted)]">Not Set</span>
+                    </div>
+                    <button type="button" id="fb-config-toggle-btn" onclick="toggleFbConfigEditor()" class="px-2.5 py-1 rounded-lg surface-card text-[11px] font-semibold">Edit Config</button>
                 </div>
-                <div class="grid grid-cols-2 gap-2">
-                    <input type="text" id="fb-messagingSenderId" placeholder="messagingSenderId" class="surface-card rounded-xl px-3 py-2 text-xs">
-                    <input type="text" id="fb-appId" placeholder="appId" class="surface-card rounded-xl px-3 py-2 text-xs">
+                <div id="fb-config-fields" class="space-y-2">
+                    <input type="text" id="fb-apiKey" placeholder="apiKey" class="w-full surface-card rounded-xl px-3 py-2 text-xs">
+                    <input type="text" id="fb-authDomain" placeholder="authDomain" class="w-full surface-card rounded-xl px-3 py-2 text-xs">
+                    <input type="text" id="fb-databaseURL" placeholder="databaseURL (https://...firebasedatabase.app)" class="w-full surface-card rounded-xl px-3 py-2 text-xs">
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" id="fb-projectId" placeholder="projectId" class="surface-card rounded-xl px-3 py-2 text-xs">
+                        <input type="text" id="fb-storageBucket" placeholder="storageBucket" class="surface-card rounded-xl px-3 py-2 text-xs">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" id="fb-messagingSenderId" placeholder="messagingSenderId" class="surface-card rounded-xl px-3 py-2 text-xs">
+                        <input type="text" id="fb-appId" placeholder="appId" class="surface-card rounded-xl px-3 py-2 text-xs">
+                    </div>
                 </div>
                 <button type="button" onclick="disconnectToLocal()" class="w-full py-2 rounded-xl surface-card text-xs font-semibold text-amber-400">
                     Disconnect / Use Local
@@ -609,11 +624,12 @@
         async function getFirebaseSdk() {
             if (fbSdk) return fbSdk;
             try {
-                const [appMod, dbMod] = await Promise.all([
+                const [appMod, authMod, dbMod] = await Promise.all([
                     import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
+                    import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js'),
                     import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js')
                 ]);
-                fbSdk = { ...appMod, ...dbMod };
+                fbSdk = { ...appMod, ...authMod, ...dbMod };
                 return fbSdk;
             } catch {
                 return null;
@@ -621,9 +637,13 @@
         }
 
         let fbApp = null;
+        let fbAuth = null;
         let fbDb = null;
+        let authUnsub = null;
+        let currentUser = null;
         let roomDbRef = null;
         let syncMode = 'local';
+        let configExpanded = true;
         let suppressRemote = false;
         let activeTab = 'roster';
         let activeFilter = 'all';
@@ -646,24 +666,18 @@
         let roomCode = '';
         let roomState = createBlankRoom('');
 
+        function hasValidFbConfig(cfg = fbConfig) {
+            return Boolean(cfg && cfg.apiKey && cfg.databaseURL);
+        }
+
         function safeGetStorage(key) {
-            try {
-                return localStorage.getItem(key) || '';
-            } catch {
-                return '';
-            }
+            try { return localStorage.getItem(key) || ''; } catch { return ''; }
         }
-
         function safeSetStorage(key, value) {
-            try {
-                localStorage.setItem(key, value);
-            } catch {}
+            try { localStorage.setItem(key, value); } catch {}
         }
-
         function safeRemoveStorage(key) {
-            try {
-                localStorage.removeItem(key);
-            } catch {}
+            try { localStorage.removeItem(key); } catch {}
         }
 
         function refreshIcons() {
@@ -741,23 +755,14 @@
 
         function syncHashRoom(code) {
             if (!code) return;
-            try {
-                history.replaceState(null, '', '#room=' + encodeURIComponent(code));
-            } catch {
-                try { window.location.hash = 'room=' + encodeURIComponent(code); } catch {}
-            }
+            try { history.replaceState(null, '', '#room=' + encodeURIComponent(code)); }
+            catch { try { window.location.hash = 'room=' + encodeURIComponent(code); } catch {} }
         }
 
         function createBlankRoom(code) {
             return {
-                meta: {
-                    roomCode: code || '',
-                    activeItemId: 'item_1',
-                    ecMembers: [...DEFAULT_EC_MEMBERS]
-                },
-                items: {
-                    item_1: { id: 'item_1', name: 'Item 1', price: 0, createdAt: nowLabel() }
-                },
+                meta: { roomCode: code || '', activeItemId: 'item_1', ecMembers: [...DEFAULT_EC_MEMBERS] },
+                items: { item_1: { id: 'item_1', name: 'Item 1', price: 0, createdAt: nowLabel() } },
                 students: {},
                 entries: { item_1: {} },
                 reconciled: {},
@@ -768,53 +773,33 @@
         function normalizeRoom(raw, code) {
             const base = createBlankRoom(code || raw?.meta?.roomCode || '');
             if (!raw || typeof raw !== 'object') return base;
-
             const members = Array.isArray(raw.meta?.ecMembers) ? raw.meta.ecMembers : [];
             base.meta = {
                 roomCode: code || raw.meta?.roomCode || '',
                 activeItemId: raw.meta?.activeItemId || raw.meta?.activeBookId || 'item_1',
                 ecMembers: Array.from(new Set([...DEFAULT_EC_MEMBERS, ...members].map(s => String(s || '').trim()).filter(Boolean)))
             };
-
             const rawItems = (raw.items && typeof raw.items === 'object') ? raw.items : {};
             const items = {};
             let idx = 1;
             Object.entries(rawItems).forEach(([key, b]) => {
                 if (!b || typeof b !== 'object') return;
                 const id = b.id || key;
-                const name = String(b.name || key || `Item ${idx}`).trim() || `Item ${idx}`;
-                items[id] = {
-                    id,
-                    name,
-                    price: sanitizePrice(b.price),
-                    createdAt: b.createdAt || nowLabel()
-                };
+                items[id] = { id, name: String(b.name || key || `Item ${idx}`).trim() || `Item ${idx}`, price: sanitizePrice(b.price), createdAt: b.createdAt || nowLabel() };
                 idx++;
             });
-
-            if (!Object.keys(items).length) {
-                items.item_1 = { id: 'item_1', name: 'Item 1', price: 0, createdAt: nowLabel() };
-            }
+            if (!Object.keys(items).length) items.item_1 = { id: 'item_1', name: 'Item 1', price: 0, createdAt: nowLabel() };
             base.items = items;
-            if (!base.items[base.meta.activeItemId]) {
-                base.meta.activeItemId = Object.keys(base.items)[0];
-            }
-
+            if (!base.items[base.meta.activeItemId]) base.meta.activeItemId = Object.keys(base.items)[0];
             const srcStudents = (raw.students && typeof raw.students === 'object') ? raw.students : {};
             const students = {};
             Object.entries(srcStudents).forEach(([sid, st]) => {
                 if (!st || typeof st !== 'object') return;
-                students[sid] = {
-                    id: st.id || sid,
-                    roll: Math.max(1, parseInt(st.roll, 10) || 1),
-                    name: String(st.name || '').trim()
-                };
+                students[sid] = { id: st.id || sid, roll: Math.max(1, parseInt(st.roll, 10) || 1), name: String(st.name || '').trim() };
             });
             base.students = students;
-
             const isolatedEntries = {};
             Object.keys(base.items).forEach(iid => { isolatedEntries[iid] = {}; });
-
             const srcEntries = (raw.entries && typeof raw.entries === 'object') ? raw.entries : {};
             Object.entries(srcEntries).forEach(([iid, studentMap]) => {
                 if (!base.items[iid] || !studentMap || typeof studentMap !== 'object') return;
@@ -822,23 +807,10 @@
                     if (!e || typeof e !== 'object') return;
                     const paid = !!e.paid;
                     isolatedEntries[iid][sid] = paid
-                        ? {
-                            paid: true,
-                            method: normalizeMethod(e.method),
-                            paidAmount: e.paidAmount !== undefined ? sanitizePrice(e.paidAmount) : sanitizePrice(base.items[iid].price),
-                            paidBy: String(e.paidBy || e.updatedBy || 'EC').trim(),
-                            updatedAt: String(e.updatedAt || '')
-                        }
-                        : {
-                            paid: false,
-                            method: '',
-                            paidAmount: 0,
-                            paidBy: '',
-                            updatedAt: String(e.updatedAt || '')
-                        };
+                        ? { paid: true, method: normalizeMethod(e.method), paidAmount: e.paidAmount !== undefined ? sanitizePrice(e.paidAmount) : sanitizePrice(base.items[iid].price), paidBy: String(e.paidBy || e.updatedBy || 'EC').trim(), updatedAt: String(e.updatedAt || '') }
+                        : { paid: false, method: '', paidAmount: 0, paidBy: '', updatedAt: String(e.updatedAt || '') };
                 });
             });
-
             base.entries = isolatedEntries;
             base.reconciled = (raw.reconciled && typeof raw.reconciled === 'object') ? raw.reconciled : {};
             base.activity = Array.isArray(raw.activity) ? raw.activity.slice(0, LOG_CAP) : [];
@@ -862,23 +834,17 @@
         function saveUndoSnapshot() {
             if (!roomCode) return;
             try {
-                const snapshot = {
+                safeSetStorage(UNDO_IMPORT_PREFIX + roomCode, JSON.stringify({
                     savedAt: nowLabel(),
                     students: JSON.parse(JSON.stringify(roomState.students || {})),
                     entries: JSON.parse(JSON.stringify(roomState.entries || {}))
-                };
-                safeSetStorage(UNDO_IMPORT_PREFIX + roomCode, JSON.stringify(snapshot));
+                }));
             } catch {}
         }
 
         function getUndoSnapshot() {
             if (!roomCode) return null;
-            try {
-                const raw = safeGetStorage(UNDO_IMPORT_PREFIX + roomCode);
-                return raw ? JSON.parse(raw) : null;
-            } catch {
-                return null;
-            }
+            try { const raw = safeGetStorage(UNDO_IMPORT_PREFIX + roomCode); return raw ? JSON.parse(raw) : null; } catch { return null; }
         }
 
         function clearUndoSnapshot() {
@@ -887,11 +853,7 @@
         }
 
         function escapeHtml(s) {
-            return String(s || '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
+            return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         }
 
         function showToast(msg) {
@@ -920,10 +882,19 @@
             const dot = document.getElementById('sync-dot');
             const label = document.getElementById('sync-label');
             const status = document.getElementById('settings-sync-status');
+            const badge = document.getElementById('auth-user-badge');
+            const cfgBadge = document.getElementById('fb-config-badge');
+            const fields = document.getElementById('fb-config-fields');
+            const toggleBtn = document.getElementById('fb-config-toggle-btn');
+
             if (syncMode === 'live') {
                 dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
                 label.textContent = 'Live';
                 if (status) status.textContent = `Live • ecRooms/${roomCode}`;
+            } else if (syncMode === 'auth_required') {
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+                label.textContent = 'Auth Required';
+                if (status) status.textContent = 'Sign in with EC email/password';
             } else if (syncMode === 'offline') {
                 dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-400';
                 label.textContent = 'Offline';
@@ -933,6 +904,26 @@
                 label.textContent = 'Local';
                 if (status) status.textContent = 'Local (localStorage mode)';
             }
+
+            if (badge) {
+                if (currentUser) {
+                    badge.textContent = currentUser.email || currentUser.uid;
+                    badge.className = 'text-[10px] font-mono text-emerald-400 truncate max-w-[190px]';
+                } else {
+                    badge.textContent = 'Signed out';
+                    badge.className = 'text-[10px] font-mono text-amber-400';
+                }
+            }
+
+            const configured = hasValidFbConfig();
+            if (cfgBadge) {
+                cfgBadge.textContent = configured ? 'Saved' : 'Not Set';
+                cfgBadge.className = configured
+                    ? 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300'
+                    : 'text-[10px] font-semibold px-2 py-0.5 rounded-full surface-card text-[var(--text-muted)]';
+            }
+            if (fields) fields.classList.toggle('hidden', !configExpanded);
+            if (toggleBtn) toggleBtn.textContent = configExpanded ? 'Hide Config' : 'Edit Config';
         }
 
         function applyPatchLocally(patch) {
@@ -969,7 +960,7 @@
             saveLocalRoom();
             render();
 
-            if (fbDb && roomCode && syncMode === 'live' && fbSdk) {
+            if (fbDb && currentUser && roomCode && syncMode === 'live' && fbSdk) {
                 suppressRemote = true;
                 try {
                     await fbSdk.update(fbSdk.ref(fbDb, `ecRooms/${roomCode}`), fullPatch);
@@ -983,12 +974,35 @@
         }
 
         function requireEc(actionFn) {
-            if (ecName) {
-                actionFn();
-                return;
-            }
+            if (ecName) { actionFn(); return; }
             pendingEcCallback = actionFn;
             openEcPickerModal(true);
+        }
+
+        function attachRoomListener(code) {
+            if (!fbSdk || !fbDb || !currentUser || !code) return;
+            if (roomDbRef) {
+                try { fbSdk.off(roomDbRef); } catch {}
+                roomDbRef = null;
+            }
+            roomDbRef = fbSdk.ref(fbDb, `ecRooms/${code}`);
+            syncMode = 'live';
+            updateSyncPill();
+            fbSdk.onValue(roomDbRef, (snap) => {
+                if (suppressRemote) return;
+                const val = snap.val();
+                if (val) {
+                    roomState = normalizeRoom(val, code);
+                    saveLocalRoom();
+                    render();
+                } else {
+                    suppressRemote = true;
+                    fbSdk.set(roomDbRef, roomState).catch(() => {}).finally(() => { suppressRemote = false; });
+                }
+            }, () => {
+                syncMode = 'auth_required';
+                updateSyncPill();
+            });
         }
 
         async function disconnectFirebase() {
@@ -997,15 +1011,21 @@
                 try { sdk.off(roomDbRef); } catch {}
                 roomDbRef = null;
             }
+            if (authUnsub) {
+                try { authUnsub(); } catch {}
+                authUnsub = null;
+            }
             if (fbApp && sdk) {
                 try { await sdk.deleteApp(fbApp); } catch {}
-                fbApp = null;
-                fbDb = null;
             }
+            fbApp = null;
+            fbAuth = null;
+            fbDb = null;
+            currentUser = null;
         }
 
         async function connectFirebase(code, silent = false) {
-            if (!fbConfig.apiKey || !fbConfig.databaseURL || !code) {
+            if (!hasValidFbConfig() || !code) {
                 syncMode = 'local';
                 updateSyncPill();
                 return false;
@@ -1027,28 +1047,27 @@
                     storageBucket: (fbConfig.storageBucket || '').trim(),
                     messagingSenderId: (fbConfig.messagingSenderId || '').trim(),
                     appId: (fbConfig.appId || '').trim()
-                }, 'classdesk_' + Date.now());
+                }, 'classdesk_main');
+                fbAuth = sdk.getAuth(fbApp);
                 fbDb = sdk.getDatabase(fbApp);
-                roomDbRef = sdk.ref(fbDb, `ecRooms/${code}`);
-                syncMode = 'live';
+                syncMode = 'auth_required';
                 updateSyncPill();
 
-                sdk.onValue(roomDbRef, (snap) => {
-                    if (suppressRemote) return;
-                    const val = snap.val();
-                    if (val) {
-                        roomState = normalizeRoom(val, code);
-                        saveLocalRoom();
-                        render();
-                    } else {
-                        suppressRemote = true;
-                        sdk.set(roomDbRef, roomState).catch(() => {}).finally(() => { suppressRemote = false; });
+                authUnsub = sdk.onAuthStateChanged(fbAuth, (user) => {
+                    currentUser = user || null;
+                    if (roomDbRef) {
+                        try { sdk.off(roomDbRef); } catch {}
+                        roomDbRef = null;
                     }
-                }, () => {
-                    syncMode = 'offline';
-                    updateSyncPill();
+                    if (currentUser) {
+                        attachRoomListener(roomCode);
+                    } else {
+                        syncMode = 'auth_required';
+                        updateSyncPill();
+                    }
                 });
-                if (!silent) showToast('Connected to Firebase');
+
+                if (!silent) showToast('Firebase ready — sign in with EC account');
                 return true;
             } catch {
                 syncMode = 'offline';
@@ -1057,6 +1076,37 @@
                 return false;
             }
         }
+
+        window.toggleFbConfigEditor = () => {
+            configExpanded = !configExpanded;
+            updateSyncPill();
+        };
+
+        window.signInEc = async () => {
+            if (!hasValidFbConfig()) { showToast('Save Firebase config first'); return; }
+            if (!fbAuth || !fbSdk) await connectFirebase(roomCode, true);
+            const email = (document.getElementById('auth-email').value || '').trim();
+            const pass = document.getElementById('auth-password').value || '';
+            if (!email || !pass) { showToast('Enter email and password'); return; }
+            try {
+                await fbSdk.signInWithEmailAndPassword(fbAuth, email, pass);
+                configExpanded = false;
+                updateSyncPill();
+                showToast('Signed in');
+            } catch (err) {
+                showToast(err?.code || 'Sign-in failed');
+            }
+        };
+
+        window.signOutEc = async () => {
+            if (!fbAuth || !fbSdk) return;
+            try {
+                await fbSdk.signOut(fbAuth);
+                showToast('Signed out');
+            } catch {
+                showToast('Sign-out failed');
+            }
+        };
 
         const getItems = () => Object.values(roomState.items || {});
         const getActiveItem = () => {
@@ -1067,13 +1117,7 @@
         const getEntry = (itemId, sid) => {
             const e = (itemId && roomState.entries?.[itemId]?.[sid]) || {};
             return e.paid
-                ? {
-                    paid: true,
-                    method: normalizeMethod(e.method),
-                    paidAmount: e.paidAmount !== undefined ? sanitizePrice(e.paidAmount) : sanitizePrice(roomState.items?.[itemId]?.price),
-                    paidBy: String(e.paidBy || 'EC'),
-                    updatedAt: e.updatedAt || ''
-                }
+                ? { paid: true, method: normalizeMethod(e.method), paidAmount: e.paidAmount !== undefined ? sanitizePrice(e.paidAmount) : sanitizePrice(roomState.items?.[itemId]?.price), paidBy: String(e.paidBy || 'EC'), updatedAt: e.updatedAt || '' }
                 : { paid: false, method: '', paidAmount: 0, paidBy: '', updatedAt: e.updatedAt || '' };
         };
 
@@ -1084,7 +1128,6 @@
             let paidCount = 0, kpayCount = 0, cashCount = 0;
             let collectedTotal = 0, kpayAmount = 0, cashAmount = 0;
             const collectors = {};
-
             students.forEach(st => {
                 const e = item ? getEntry(item.id, st.id) : { paid: false };
                 if (e.paid) {
@@ -1094,26 +1137,13 @@
                     const who = e.paidBy || 'EC';
                     if (!collectors[who]) collectors[who] = { name: who, kpay: 0, cash: 0, count: 0 };
                     collectors[who].count++;
-
-                    if (normalizeMethod(e.method) === 'KPay') {
-                        kpayCount++;
-                        kpayAmount += amt;
-                        collectors[who].kpay += amt;
-                    } else {
-                        cashCount++;
-                        cashAmount += amt;
-                        collectors[who].cash += amt;
-                    }
+                    if (normalizeMethod(e.method) === 'KPay') { kpayCount++; kpayAmount += amt; collectors[who].kpay += amt; }
+                    else { cashCount++; cashAmount += amt; collectors[who].cash += amt; }
                 }
             });
-
             const unpaidCount = Math.max(0, totalStudents - paidCount);
             const remainingTotal = unpaidCount * price;
-            return {
-                price, totalStudents, targetTotal, collectedTotal, remainingTotal,
-                paidCount, unpaidCount, kpayCount, cashCount, kpayAmount, cashAmount,
-                collectors: Object.values(collectors).sort((a, b) => (b.kpay + b.cash) - (a.kpay + a.cash))
-            };
+            return { price, totalStudents, targetTotal, collectedTotal, remainingTotal, paidCount, unpaidCount, kpayCount, cashCount, kpayAmount, cashAmount, collectors: Object.values(collectors).sort((a, b) => (b.kpay + b.cash) - (a.kpay + a.cash)) };
         }
 
         window.switchTab = (tab) => {
@@ -1122,8 +1152,7 @@
             document.getElementById('tab-finance').classList.toggle('hidden', tab !== 'finance');
             document.getElementById('tab-logs').classList.toggle('hidden', tab !== 'logs');
             ['roster', 'finance', 'logs'].forEach(t => {
-                const btn = document.getElementById(`tab-btn-${t}`);
-                btn.className = t === tab
+                document.getElementById(`tab-btn-${t}`).className = t === tab
                     ? 'py-1.5 rounded-xl text-xs font-semibold btn-accent transition'
                     : 'py-1.5 rounded-xl text-xs font-semibold text-[var(--text-secondary)] transition';
             });
@@ -1166,8 +1195,7 @@
                 document.getElementById('tab-finance').classList.add('hidden');
                 document.getElementById('tab-logs').classList.add('hidden');
                 ['roster', 'finance', 'logs'].forEach(t => {
-                    const btn = document.getElementById(`tab-btn-${t}`);
-                    btn.className = t === 'roster'
+                    document.getElementById(`tab-btn-${t}`).className = t === 'roster'
                         ? 'py-1.5 rounded-xl text-xs font-semibold btn-accent transition'
                         : 'py-1.5 rounded-xl text-xs font-semibold text-[var(--text-secondary)] transition';
                 });
@@ -1195,11 +1223,7 @@
             const price = sanitizePrice(document.getElementById('add-item-price').value);
             const id = 'item_' + Date.now();
             document.getElementById('add-item-bar').classList.add('hidden');
-            await deltaUpdate({
-                [`items/${id}`]: { id, name, price, createdAt: nowLabel() },
-                [`entries/${id}`]: {},
-                'meta/activeItemId': id
-            }, `Added item ${name} (${formatMmk(price)})`);
+            await deltaUpdate({ [`items/${id}`]: { id, name, price, createdAt: nowLabel() }, [`entries/${id}`]: {}, 'meta/activeItemId': id }, `Added item ${name} (${formatMmk(price)})`);
             showToast(`Added ${name}`);
         });
 
@@ -1226,16 +1250,12 @@
             const nextPrice = sanitizePrice(document.getElementById('edit-item-price').value);
             document.getElementById('edit-item-bar').classList.add('hidden');
             if (nextName === active.name && nextPrice === sanitizePrice(active.price)) return;
-            await deltaUpdate({
-                [`items/${active.id}/name`]: nextName,
-                [`items/${active.id}/price`]: nextPrice
-            }, `Updated item ${nextName} (${formatMmk(nextPrice)})`);
+            await deltaUpdate({ [`items/${active.id}/name`]: nextName, [`items/${active.id}/price`]: nextPrice }, `Updated item ${nextName} (${formatMmk(nextPrice)})`);
             showToast(`Saved ${nextName}`);
         });
 
         window.promptDeleteItem = () => {
-            const items = getItems();
-            const active = getActiveItem();
+            const items = getItems(), active = getActiveItem();
             if (!active) return;
             if (items.length <= 1) { showToast('At least 1 item required'); return; }
             document.getElementById('add-item-bar').classList.add('hidden');
@@ -1243,20 +1263,13 @@
             document.getElementById('delete-item-msg').textContent = `Delete "${active.name}"?`;
             document.getElementById('delete-item-confirm').classList.remove('hidden');
         };
-
         window.cancelDeleteItem = () => document.getElementById('delete-item-confirm').classList.add('hidden');
-
         window.confirmDeleteItem = () => requireEc(async () => {
-            const items = getItems();
-            const target = getActiveItem();
+            const items = getItems(), target = getActiveItem();
             if (!target || items.length <= 1) return;
             const fallback = items.find(b => b.id !== target.id);
             document.getElementById('delete-item-confirm').classList.add('hidden');
-            const patch = {
-                [`items/${target.id}`]: null,
-                [`entries/${target.id}`]: null,
-                [`reconciled/${target.id}`]: null
-            };
+            const patch = { [`items/${target.id}`]: null, [`entries/${target.id}`]: null, [`reconciled/${target.id}`]: null };
             if (fallback) patch['meta/activeItemId'] = fallback.id;
             await deltaUpdate(patch, `Deleted item ${target.name}`);
             showToast(`Deleted ${target.name}`);
@@ -1274,17 +1287,12 @@
         window.openEcPickerModal = (isRequired) => {
             ecDraftName = ecName || DEFAULT_EC_MEMBERS[0];
             document.getElementById('ec-custom-input').value = '';
-            document.getElementById('ec-picker-subtitle').textContent = isRequired
-                ? 'Select an EC member before updating records'
-                : 'Choose an EC chip or add a new member';
+            document.getElementById('ec-picker-subtitle').textContent = isRequired ? 'Select an EC member before updating records' : 'Choose an EC chip or add a new member';
             renderEcChips();
             document.getElementById('ec-picker-modal').classList.remove('hidden');
             refreshIcons();
         };
-        window.closeEcPickerModal = () => {
-            pendingEcCallback = null;
-            document.getElementById('ec-picker-modal').classList.add('hidden');
-        };
+        window.closeEcPickerModal = () => { pendingEcCallback = null; document.getElementById('ec-picker-modal').classList.add('hidden'); };
         window.pickEcChip = (name) => { ecDraftName = name; renderEcChips(); };
         window.addEcMemberToRoom = async () => {
             const input = document.getElementById('ec-custom-input');
@@ -1314,7 +1322,6 @@
         window.openSettingsModal = () => {
             document.getElementById('settings-room-code').value = roomCode;
             syncHashRoom(roomCode);
-            document.getElementById('settings-telegram-handle').value = `@${normalizeTelegramHandle(telegramHandle)}`;
             document.getElementById('fb-apiKey').value = fbConfig.apiKey || '';
             document.getElementById('fb-authDomain').value = fbConfig.authDomain || '';
             document.getElementById('fb-databaseURL').value = fbConfig.databaseURL || '';
@@ -1322,6 +1329,7 @@
             document.getElementById('fb-storageBucket').value = fbConfig.storageBucket || '';
             document.getElementById('fb-messagingSenderId').value = fbConfig.messagingSenderId || '';
             document.getElementById('fb-appId').value = fbConfig.appId || '';
+            configExpanded = !hasValidFbConfig() || !currentUser;
             updateSyncPill();
             document.getElementById('settings-modal').classList.remove('hidden');
             refreshIcons();
@@ -1338,9 +1346,7 @@
             roomState.meta.roomCode = roomCode;
             saveLocalRoom();
             render();
-            if (fbConfig.apiKey && fbConfig.databaseURL) {
-                await connectFirebase(roomCode, true);
-            }
+            if (currentUser && fbDb && fbSdk) attachRoomListener(roomCode);
             showToast(`Switched to ${roomCode}`);
         };
 
@@ -1351,13 +1357,11 @@
             saveLocalRoom();
             document.getElementById('settings-room-code').value = roomCode;
             render();
-            if (fbConfig.apiKey && fbConfig.databaseURL) {
-                await connectFirebase(roomCode, true);
-                if (fbDb && fbSdk) {
-                    suppressRemote = true;
-                    await fbSdk.set(fbSdk.ref(fbDb, `ecRooms/${roomCode}`), roomState).catch(() => {});
-                    suppressRemote = false;
-                }
+            if (currentUser && fbDb && fbSdk) {
+                attachRoomListener(roomCode);
+                suppressRemote = true;
+                await fbSdk.set(fbSdk.ref(fbDb, `ecRooms/${roomCode}`), roomState).catch(() => {});
+                suppressRemote = false;
             }
             showToast(`New Room: ${roomCode}`);
         };
@@ -1375,10 +1379,6 @@
         };
 
         window.saveSettingsAndConnect = async () => {
-            telegramHandle = normalizeTelegramHandle(document.getElementById('settings-telegram-handle').value);
-            safeSetStorage(TG_HANDLE_KEY, telegramHandle);
-            renderTelegramFooter();
-
             fbConfig = {
                 apiKey: document.getElementById('fb-apiKey').value.trim(),
                 authDomain: document.getElementById('fb-authDomain').value.trim(),
@@ -1389,11 +1389,13 @@
                 appId: document.getElementById('fb-appId').value.trim()
             };
             safeSetStorage(FB_CFG_KEY, JSON.stringify(fbConfig));
-            closeSettingsModal();
-            if (fbConfig.apiKey && fbConfig.databaseURL) {
+            if (hasValidFbConfig()) {
+                configExpanded = false;
                 await connectFirebase(roomCode, false);
             } else {
-                showToast('Settings saved');
+                configExpanded = true;
+                updateSyncPill();
+                showToast('Enter apiKey and databaseURL');
             }
         };
 
@@ -1413,7 +1415,6 @@
             refreshIcons();
         };
         window.closeAddStudentModal = () => document.getElementById('add-student-modal').classList.add('hidden');
-
         window.saveStudent = () => requireEc(() => {
             const name = (document.getElementById('add-student-name').value || '').trim();
             if (!name) { showToast('Enter student name'); return; }
@@ -1442,27 +1443,16 @@
             let nextRoll = existing.reduce((m, s) => Math.max(m, s.roll || 0), 0) + 1;
             const parsed = [];
             let skipped = 0;
-
             String(rawText || '').split(/\r?\n/).forEach(lineRaw => {
                 const line = lineRaw.trim();
                 if (!line) return;
-
-                let roll = null;
-                let name = '';
+                let roll = null, name = '';
                 const m = line.match(/^(\d+)\s*(?:,|\t|-|:)\s*(.+)$/);
-                if (m) {
-                    roll = Math.max(1, parseInt(m[1], 10));
-                    name = m[2].split(/[,\t]/)[0].trim();
-                } else {
-                    name = line.split(/[,\t]/)[0].trim();
-                }
-
+                if (m) { roll = Math.max(1, parseInt(m[1], 10)); name = m[2].split(/[,\t]/)[0].trim(); }
+                else { name = line.split(/[,\t]/)[0].trim(); }
                 if (!name) return;
                 const norm = normalizeName(name);
-                if (existingNames.has(norm) || parsed.some(p => normalizeName(p.name) === norm)) {
-                    skipped++;
-                    return;
-                }
+                if (existingNames.has(norm) || parsed.some(p => normalizeName(p.name) === norm)) { skipped++; return; }
                 if (autoRoll || roll === null || existingRolls.has(roll) || parsed.some(p => p.roll === roll)) {
                     if (roll === null || existingRolls.has(roll) || parsed.some(p => p.roll === roll)) {
                         while (existingRolls.has(nextRoll) || parsed.some(p => p.roll === nextRoll)) nextRoll++;
@@ -1471,29 +1461,21 @@
                 }
                 parsed.push({ roll, name });
             });
-
             return { parsed, skipped };
         }
 
         async function runBulkImport(rawText, autoRoll, replace) {
             const { parsed, skipped } = parseSimpleBulk(rawText, autoRoll, replace);
             if (!parsed.length) { showToast('No new valid names found'); return; }
-
             saveUndoSnapshot();
             const patch = {};
-            if (replace) {
-                patch.students = {};
-                patch.entries = {};
-            }
+            if (replace) { patch.students = {}; patch.entries = {}; }
             parsed.forEach((p, i) => {
                 const id = `stu_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`;
                 patch[`students/${id}`] = { id, roll: p.roll, name: p.name };
             });
-
             closeBulkModal();
-            const msg = replace
-                ? `Replaced roster (${parsed.length} students)`
-                : `Bulk imported ${parsed.length} students${skipped ? ` (${skipped} duplicates skipped)` : ''}`;
+            const msg = replace ? `Replaced roster (${parsed.length} students)` : `Bulk imported ${parsed.length} students${skipped ? ` (${skipped} duplicates skipped)` : ''}`;
             await deltaUpdate(patch, msg);
             showToast(msg);
         }
@@ -1505,13 +1487,8 @@
             const replace = document.getElementById('bulk-replace').checked;
             const { parsed } = parseSimpleBulk(rawText, autoRoll, replace);
             if (!parsed.length) { showToast('No new valid names found'); return; }
-
             if (replace) {
-                openConfirmModal(
-                    'Replace Roster?',
-                    `Replace existing roster in Room ${roomCode} with ${parsed.length} students? You can Undo afterward.`,
-                    () => runBulkImport(rawText, autoRoll, true)
-                );
+                openConfirmModal('Replace Roster?', `Replace existing roster in Room ${roomCode} with ${parsed.length} students? You can Undo afterward.`, () => runBulkImport(rawText, autoRoll, true));
             } else {
                 runBulkImport(rawText, autoRoll, false);
             }
@@ -1520,32 +1497,17 @@
         window.undoLastImport = () => requireEc(() => {
             const snap = getUndoSnapshot();
             if (!snap) { showToast('No import snapshot found'); return; }
-            openConfirmModal(
-                'Undo Last Import?',
-                `Restore roster snapshot saved at ${snap.savedAt}?`,
-                async () => {
-                    clearUndoSnapshot();
-                    await deltaUpdate({
-                        students: snap.students || {},
-                        entries: snap.entries || {}
-                    }, `Undid last bulk import (${snap.savedAt})`);
-                    showToast('Restored previous roster');
-                }
-            );
+            openConfirmModal('Undo Last Import?', `Restore roster snapshot saved at ${snap.savedAt}?`, async () => {
+                clearUndoSnapshot();
+                await deltaUpdate({ students: snap.students || {}, entries: snap.entries || {} }, `Undid last bulk import (${snap.savedAt})`);
+                showToast('Restored previous roster');
+            });
         });
 
         window.loadSampleRoster = () => requireEc(() => {
-            const sample = [
-                { roll: 1, name: 'Aung Min' },
-                { roll: 2, name: 'Thandar Aye' },
-                { roll: 3, name: 'Kyaw Zin' },
-                { roll: 4, name: 'Su Myat' }
-            ];
+            const sample = [{ roll: 1, name: 'Aung Min' }, { roll: 2, name: 'Thandar Aye' }, { roll: 3, name: 'Kyaw Zin' }, { roll: 4, name: 'Su Myat' }];
             const patch = {};
-            sample.forEach((st, i) => {
-                const id = `stu_sample_${i + 1}`;
-                patch[`students/${id}`] = { id, roll: st.roll, name: st.name };
-            });
+            sample.forEach((st, i) => { const id = `stu_sample_${i + 1}`; patch[`students/${id}`] = { id, roll: st.roll, name: st.name }; });
             deltaUpdate(patch, 'Loaded 4 sample students');
         });
 
@@ -1561,10 +1523,7 @@
             document.getElementById('confirm-modal').classList.remove('hidden');
             refreshIcons();
         }
-        window.closeConfirmModal = () => {
-            pendingConfirmAction = null;
-            document.getElementById('confirm-modal').classList.add('hidden');
-        };
+        window.closeConfirmModal = () => { pendingConfirmAction = null; document.getElementById('confirm-modal').classList.add('hidden'); };
 
         window.confirmDeleteStudent = (sid) => requireEc(() => {
             const st = roomState.students?.[sid];
@@ -1583,20 +1542,8 @@
             const e = getEntry(item.id, sid);
             const nextPaid = !e.paid;
             const nextEntry = nextPaid
-                ? {
-                    paid: true,
-                    method: e.method || 'Cash',
-                    paidAmount: sanitizePrice(item.price),
-                    paidBy: ecName,
-                    updatedAt: nowLabel()
-                }
-                : {
-                    paid: false,
-                    method: '',
-                    paidAmount: 0,
-                    paidBy: '',
-                    updatedAt: nowLabel()
-                };
+                ? { paid: true, method: e.method || 'Cash', paidAmount: sanitizePrice(item.price), paidBy: ecName, updatedAt: nowLabel() }
+                : { paid: false, method: '', paidAmount: 0, paidBy: '', updatedAt: nowLabel() };
             deltaUpdate({ [`entries/${item.id}/${sid}`]: nextEntry }, `#${st.roll} ${st.name}: ${nextPaid ? `Paid (${nextEntry.method})` : 'Unpaid'}`);
         });
 
@@ -1606,24 +1553,13 @@
             const e = getEntry(item.id, sid);
             if (!e.paid) return;
             const nextMethod = normalizeMethod(e.method) === 'KPay' ? 'Cash' : 'KPay';
-            deltaUpdate({
-                [`entries/${item.id}/${sid}`]: {
-                    paid: true,
-                    method: nextMethod,
-                    paidAmount: e.paidAmount,
-                    paidBy: e.paidBy || ecName,
-                    updatedAt: nowLabel()
-                }
-            }, `#${st.roll} ${st.name}: ${nextMethod}`);
+            deltaUpdate({ [`entries/${item.id}/${sid}`]: { paid: true, method: nextMethod, paidAmount: e.paidAmount, paidBy: e.paidBy || ecName, updatedAt: nowLabel() } }, `#${st.roll} ${st.name}: ${nextMethod}`);
         });
 
         window.markReconciled = () => requireEc(() => {
             const item = getActiveItem();
             if (!item) return;
-            const time = nowLabel();
-            deltaUpdate({
-                [`reconciled/${item.id}`]: { at: time, by: ecName }
-            }, `Verified / Checked ${item.name}`);
+            deltaUpdate({ [`reconciled/${item.id}`]: { at: nowLabel(), by: ecName } }, `Verified / Checked ${item.name}`);
             showToast(`Marked checked by ${ecName}`);
         });
 
@@ -1635,35 +1571,16 @@
                 const fin = computeItemFinance(it, students);
                 const rec = roomState.reconciled?.[it.id];
                 const recStr = rec ? `${rec.at} by ${rec.by}` : '';
-                return [
-                    `"${it.name.replace(/"/g, '""')}"`,
-                    fin.price,
-                    fin.paidCount,
-                    fin.unpaidCount,
-                    fin.kpayAmount,
-                    fin.cashAmount,
-                    fin.collectedTotal,
-                    fin.remainingTotal,
-                    `"${recStr}"`
-                ].join(',');
+                return [`"${it.name.replace(/"/g, '""')}"`, fin.price, fin.paidCount, fin.unpaidCount, fin.kpayAmount, fin.cashAmount, fin.collectedTotal, fin.remainingTotal, `"${recStr}"`].join(',');
             });
             downloadFile(`ClassDesk_Handover_${roomCode}.csv`, '\uFEFF' + [header, ...rows].join('\n'), 'text/csv;charset=utf-8;');
         };
-
         window.exportActivityCSV = () => {
             const header = 'Time,EC,Item,Action';
-            const rows = (roomState.activity || []).map(l => [
-                `"${l.time || ''}"`,
-                `"${(l.ec || '').replace(/"/g, '""')}"`,
-                `"${(l.item || '').replace(/"/g, '""')}"`,
-                `"${(l.text || '').replace(/"/g, '""')}"`
-            ].join(','));
+            const rows = (roomState.activity || []).map(l => [`"${l.time || ''}"`, `"${(l.ec || '').replace(/"/g, '""')}"`, `"${(l.item || '').replace(/"/g, '""')}"`, `"${(l.text || '').replace(/"/g, '""')}"`].join(','));
             downloadFile(`ClassDesk_Activity_${roomCode}.csv`, '\uFEFF' + [header, ...rows].join('\n'), 'text/csv;charset=utf-8;');
         };
-
-        window.exportJSON = () => {
-            downloadFile(`ClassDesk_Backup_${roomCode}.json`, JSON.stringify(roomState, null, 2), 'application/json');
-        };
+        window.exportJSON = () => downloadFile(`ClassDesk_Backup_${roomCode}.json`, JSON.stringify(roomState, null, 2), 'application/json');
 
         function downloadFile(filename, content, mime) {
             const blob = new Blob([content], { type: mime });
@@ -1695,21 +1612,11 @@
             document.getElementById('kpi-rem-sub').textContent = `${fin.remainingTotal.toLocaleString('en-US')} left`;
             document.getElementById('kpi-collected').textContent = formatMmk(fin.collectedTotal);
             document.getElementById('kpi-methods-sub').textContent = `Cash ${fin.cashCount} • KPay ${fin.kpayCount}`;
-
             document.getElementById('undo-import-btn').classList.toggle('hidden', !getUndoSnapshot());
 
-            const listEl = document.getElementById('student-list');
-            const blankEl = document.getElementById('blank-roster-state');
-            const emptyEl = document.getElementById('filter-empty-state');
-
-            if (!students.length) {
-                listEl.innerHTML = '';
-                blankEl.classList.remove('hidden');
-                emptyEl.classList.add('hidden');
-                return;
-            }
+            const listEl = document.getElementById('student-list'), blankEl = document.getElementById('blank-roster-state'), emptyEl = document.getElementById('filter-empty-state');
+            if (!students.length) { listEl.innerHTML = ''; blankEl.classList.remove('hidden'); emptyEl.classList.add('hidden'); return; }
             blankEl.classList.add('hidden');
-
             const q = document.getElementById('search-input').value.trim().toLowerCase();
             const filtered = students.filter(st => {
                 const e = item ? getEntry(item.id, st.id) : { paid: false, method: '' };
@@ -1722,16 +1629,11 @@
                 return true;
             });
             emptyEl.classList.toggle('hidden', filtered.length > 0);
-
             listEl.innerHTML = filtered.map(st => {
                 const e = item ? getEntry(item.id, st.id) : { paid: false, method: '', paidBy: '', updatedAt: '' };
                 const method = e.paid ? normalizeMethod(e.method) : '';
-                const methodCls = method === 'KPay'
-                    ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/40'
-                    : 'surface-card text-[var(--text-secondary)]';
-                const meta = e.paid
-                    ? [formatMmk(e.paidAmount), e.paidBy ? `by ${e.paidBy}` : '', e.updatedAt].filter(Boolean).join(' • ')
-                    : (e.updatedAt ? `Unpaid • ${e.updatedAt}` : '');
+                const methodCls = method === 'KPay' ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/40' : 'surface-card text-[var(--text-secondary)]';
+                const meta = e.paid ? [formatMmk(e.paidAmount), e.paidBy ? `by ${e.paidBy}` : '', e.updatedAt].filter(Boolean).join(' • ') : (e.updatedAt ? `Unpaid • ${e.updatedAt}` : '');
                 return `
                     <div class="surface-elevated rounded-2xl p-2.5 flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2.5 min-w-0">
@@ -1762,34 +1664,22 @@
             document.getElementById('fin-kpay-amount').textContent = formatMmk(fin.kpayAmount);
             document.getElementById('fin-cash-count').textContent = `${fin.cashCount} students`;
             document.getElementById('fin-cash-amount').textContent = formatMmk(fin.cashAmount);
-
             const denom = Math.max(fin.kpayAmount + fin.cashAmount + fin.remainingTotal, 1);
             document.getElementById('fin-bar-kpay').style.width = `${Math.min(100, (fin.kpayAmount / denom) * 100)}%`;
             document.getElementById('fin-bar-cash').style.width = `${Math.min(100, (fin.cashAmount / denom) * 100)}%`;
             document.getElementById('fin-bar-rem').style.width = `${Math.min(100, (fin.remainingTotal / denom) * 100)}%`;
-
             const rec = item ? roomState.reconciled?.[item.id] : null;
-            document.getElementById('fin-reconciled-label').textContent = rec
-                ? `Checked at ${rec.at} by ${rec.by}`
-                : 'Not verified yet';
+            document.getElementById('fin-reconciled-label').textContent = rec ? `Checked at ${rec.at} by ${rec.by}` : 'Not verified yet';
 
             const collectorEl = document.getElementById('fin-collector-list');
-            if (!fin.collectors.length) {
-                collectorEl.innerHTML = `<p class="text-xs text-[var(--text-muted)] text-center py-3">No payments recorded yet.</p>`;
-            } else {
-                collectorEl.innerHTML = fin.collectors.map(c => `
+            collectorEl.innerHTML = !fin.collectors.length
+                ? `<p class="text-xs text-[var(--text-muted)] text-center py-3">No payments recorded yet.</p>`
+                : fin.collectors.map(c => `
                     <div class="surface-elevated rounded-2xl p-2.5 flex items-center justify-between gap-2 text-xs">
-                        <div class="min-w-0">
-                            <p class="font-bold truncate">${escapeHtml(c.name)}</p>
-                            <p class="text-[10px] text-[var(--text-muted)]">${c.count} collected</p>
-                        </div>
-                        <div class="text-right font-mono text-[11px] shrink-0">
-                            <p class="text-indigo-400">KPay: ${c.kpay.toLocaleString('en-US')}</p>
-                            <p class="text-amber-400">Cash: ${c.cash.toLocaleString('en-US')}</p>
-                        </div>
+                        <div class="min-w-0"><p class="font-bold truncate">${escapeHtml(c.name)}</p><p class="text-[10px] text-[var(--text-muted)]">${c.count} collected</p></div>
+                        <div class="text-right font-mono text-[11px] shrink-0"><p class="text-indigo-400">KPay: ${c.kpay.toLocaleString('en-US')}</p><p class="text-amber-400">Cash: ${c.cash.toLocaleString('en-US')}</p></div>
                     </div>
                 `).join('');
-            }
 
             document.getElementById('finance-items-table').innerHTML = getItems().map(it => {
                 const bf = computeItemFinance(it, students);
@@ -1797,10 +1687,7 @@
                 return `
                     <div role="button" tabindex="0" onclick="selectItemFromFinance('${it.id}', false)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectItemFromFinance('${it.id}', false);}" class="surface-elevated rounded-2xl p-3 cursor-pointer transition space-y-1.5 ${active ? 'ring-1 ring-indigo-500' : 'hover:opacity-90'}">
                         <div class="flex items-center justify-between gap-2">
-                            <div class="flex items-center gap-1.5 min-w-0">
-                                <span class="text-xs font-bold truncate">${escapeHtml(it.name)}</span>
-                                ${active ? '<span class="px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase bg-indigo-500/20 text-indigo-300 shrink-0">Active</span>' : ''}
-                            </div>
+                            <div class="flex items-center gap-1.5 min-w-0"><span class="text-xs font-bold truncate">${escapeHtml(it.name)}</span>${active ? '<span class="px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase bg-indigo-500/20 text-indigo-300 shrink-0">Active</span>' : ''}</div>
                             <button type="button" onclick="event.stopPropagation(); selectItemFromFinance('${it.id}', true);" class="px-2 py-0.5 rounded-lg surface-card text-[10px] font-semibold text-indigo-400 hover:opacity-85 shrink-0">Open Roster</button>
                         </div>
                         <div class="flex items-center justify-between gap-2 text-[10px] font-mono">
@@ -1814,17 +1701,12 @@
         }
 
         function renderLogs() {
-            const logs = roomState.activity || [];
-            const el = document.getElementById('activity-log-list');
-            const empty = document.getElementById('logs-empty');
+            const logs = roomState.activity || [], el = document.getElementById('activity-log-list'), empty = document.getElementById('logs-empty');
             if (!logs.length) { el.innerHTML = ''; empty.classList.remove('hidden'); return; }
             empty.classList.add('hidden');
             el.innerHTML = logs.slice(0, LOG_CAP).map(l => `
                 <div class="surface-elevated rounded-2xl p-3">
-                    <div class="flex items-center justify-between text-[10px] mb-0.5">
-                        <span class="font-bold text-indigo-400">${escapeHtml(l.ec)}</span>
-                        <span class="text-[var(--text-muted)]">${escapeHtml(l.item || '')} • ${escapeHtml(l.time)}</span>
-                    </div>
+                    <div class="flex items-center justify-between text-[10px] mb-0.5"><span class="font-bold text-indigo-400">${escapeHtml(l.ec)}</span><span class="text-[var(--text-muted)]">${escapeHtml(l.item || '')} • ${escapeHtml(l.time)}</span></div>
                     <p class="text-xs">${escapeHtml(l.text)}</p>
                 </div>
             `).join('');
@@ -1835,16 +1717,11 @@
             document.getElementById('mobile-room-code').textContent = roomCode || '-';
             document.getElementById('header-ec-name').textContent = ecName || 'Select EC';
             renderTelegramFooter();
-
-            const item = getActiveItem();
-            const students = getStudents();
-            const fin = computeItemFinance(item, students);
-
+            const item = getActiveItem(), students = getStudents(), fin = computeItemFinance(item, students);
             renderItemBar(item, fin);
             if (activeTab === 'roster') renderRoster(item, students, fin);
             else if (activeTab === 'finance') renderFinance(item, students, fin);
             else renderLogs();
-
             updateSyncPill();
             refreshIcons();
         }
@@ -1852,28 +1729,22 @@
         (async function init() {
             applyTheme(safeGetStorage(THEME_KEY) || 'dark');
             renderTelegramFooter();
-            const urlRoom = getRoomFromHash();
-            const savedRoom = safeGetStorage(ROOM_KEY);
+            const urlRoom = getRoomFromHash(), savedRoom = safeGetStorage(ROOM_KEY);
             roomCode = urlRoom || savedRoom || generateSecureRoomCode();
             safeSetStorage(ROOM_KEY, roomCode);
             if (!urlRoom) syncHashRoom(roomCode);
-
             roomState = loadLocalRoom(roomCode);
             roomState.meta.roomCode = roomCode;
             saveLocalRoom();
-
+            configExpanded = !hasValidFbConfig();
             window.setFilter('all');
             render();
-
             document.getElementById('search-input').addEventListener('input', (e) => {
                 document.getElementById('clear-search-btn').classList.toggle('hidden', !e.target.value.length);
                 renderRoster(getActiveItem(), getStudents(), computeItemFinance(getActiveItem(), getStudents()));
                 refreshIcons();
             });
-
-            if (fbConfig.apiKey && fbConfig.databaseURL) {
-                await connectFirebase(roomCode, true);
-            }
+            if (hasValidFbConfig()) await connectFirebase(roomCode, true);
         })();
     </script>
 </body>
